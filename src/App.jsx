@@ -142,6 +142,7 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
   const [league, setLeagueState] = useState(() => atRest(initialLeague));
   const [leagueNotice, setLeagueNotice] = useState(null);
   const [confirmExit, setConfirmExit] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // Template yang sedang dibuka di panel (pratinjau kecocokan di tab Skuad/Bursa), null = template aktif.
   const [previewTemplate, setPreviewTemplate] = useState(null);
   const leagueRef = useRef(league);
@@ -260,7 +261,7 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
 
   // Laga liga dianggap berjalan sejak mulai diputar (atau sudah lewat menit 0) sampai peluit akhir.
   // Laga liga baru bisa dimulai di hari laganya (atau sudah berjalan).
-  const notMatchDay = Boolean(leagueMatch) && league && !isMatchDay(league) && simulation.getState().tick === 0 && breakState?.period !== 'fulltime';
+  const notMatchDay = Boolean(leagueMatch && league && !isMatchDay(league) && !running && simulation.getState().tick === 0 && breakState?.period !== 'fulltime');
   const leagueInProgress = Boolean(leagueMatch) && breakState?.period !== 'fulltime' && (running || simulation.getState().tick > 0);
 
   // Skuad liga berubah sebelum kick-off → bangun ulang laga liga dengan susunan baru.
@@ -803,7 +804,16 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
             </button>
           ))}
         </nav>
-        <div className="lang-switch" role="group" aria-label="Bahasa / Language">
+        <button
+          type="button"
+          className="mobile-menu-toggle"
+          aria-expanded={mobileMenuOpen}
+          aria-controls="game-menu"
+          onClick={() => setMobileMenuOpen((open) => !open)}
+        >
+          ☰ {t('Menu')}
+        </button>
+        <div id="game-menu" className={`lang-switch${mobileMenuOpen ? ' is-open' : ''}`} role="group" aria-label={t('Menu')}>
           {confirmExit ? (
             <span className="exit-confirm">
               {t('Laga liga belum selesai — keluar akan mengulang laga pekan ini.')}{' '}
@@ -815,7 +825,12 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
               </button>
             </span>
           ) : (
-            <button type="button" className="menu-link" onClick={() => (leagueInProgress ? setConfirmExit(true) : onExitToMenu())}>
+            <button type="button" className="menu-link" onClick={() => {
+              if (leagueInProgress) {
+                setMobileMenuOpen(true);
+                setConfirmExit(true);
+              } else onExitToMenu();
+            }}>
               ☰ {t('Menu utama')}
             </button>
           )}
@@ -944,43 +959,47 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
         </section>
       </div>
 
-      <div className="controls">
-        <button type="button" disabled={notMatchDay} title={notMatchDay ? t('Belum hari laga — majukan hari di tab Kompetisi') : undefined} onClick={() => setRunning((r) => !r)}>
-          {running ? t('Jeda') : t('Lanjut')}
-        </button>
-        {notMatchDay && <small className="sub-warn">{t('Belum hari laga — majukan hari di tab Kompetisi')}</small>}
-        <div className="speed-group" role="group" aria-label={t('Kecepatan')}>
-          {SPEEDS.map((s) => (
-            <button key={s} type="button" className={s === speed ? 'is-active' : undefined} onClick={() => setSpeed(s)}>
-              {s}×
-            </button>
-          ))}
-        </div>
-        {recordMode && (
-          <RecordControls
-            log={recLogRef.current}
-            meta={() => {
-              const st = simulation.getState();
-              return {
-                seed: matchSeed,
-                timKandang: home.name,
-                timTandang: away.name,
-                formasi: { kandang: st.teams[home.id]?.activeTactics?.formation ?? home.formation ?? null, tandang: st.teams[away.id]?.activeTactics?.formation ?? away.formation ?? null },
-                gayaLawan: awayStyle ? t(CLUB_STYLES[awayStyle]?.label ?? awayStyle) : null,
-                tanggalRekam: new Date().toISOString(),
-                versiGame: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev',
-                jenisLaga: leagueMatch ? leagueMatch.label : t('Persahabatan'),
-              };
-            }}
-          />
-        )}
-        {!leagueMatch && (
-          <button type="button" onClick={restart}>
-            {t('Ulang (seed baru)')}
+      {notMatchDay && tab === 'match' && (
+        <p className="match-day-notice" role="status">{t('Belum hari laga — majukan hari di tab Kompetisi')}</p>
+      )}
+      {!notMatchDay && (
+        <div className="controls">
+          <button type="button" onClick={() => setRunning((r) => !r)}>
+            {running ? t('Jeda') : t('Lanjut')}
           </button>
-        )}
-        <span className="stage-note">Seed: {matchSeed}</span>
-      </div>
+          <div className="speed-group" role="group" aria-label={t('Kecepatan')}>
+            {SPEEDS.map((s) => (
+              <button key={s} type="button" className={s === speed ? 'is-active' : undefined} onClick={() => setSpeed(s)}>
+                {s}×
+              </button>
+            ))}
+          </div>
+          {recordMode && (
+            <RecordControls
+              log={recLogRef.current}
+              meta={() => {
+                const st = simulation.getState();
+                return {
+                  seed: matchSeed,
+                  timKandang: home.name,
+                  timTandang: away.name,
+                  formasi: { kandang: st.teams[home.id]?.activeTactics?.formation ?? home.formation ?? null, tandang: st.teams[away.id]?.activeTactics?.formation ?? away.formation ?? null },
+                  gayaLawan: awayStyle ? t(CLUB_STYLES[awayStyle]?.label ?? awayStyle) : null,
+                  tanggalRekam: new Date().toISOString(),
+                  versiGame: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev',
+                  jenisLaga: leagueMatch ? leagueMatch.label : t('Persahabatan'),
+                };
+              }}
+            />
+          )}
+          {!leagueMatch && (
+            <button type="button" onClick={restart}>
+              {t('Ulang (seed baru)')}
+            </button>
+          )}
+          <span className="stage-note">Seed: {matchSeed}</span>
+        </div>
+      )}
     </main>
   );
 }
@@ -1070,7 +1089,7 @@ function TeamLabel({ team, align, mentalityRef, formationRef, logo, venue = null
   return (
     <div className={`team-label team-label--${align}`}>
       {logo ? <ClubLogo logo={logo} size={22} title={team.name} /> : <span className="team-swatch" style={{ background: team.colors.shirt }} />}
-      <span className="team-name">{team.name}</span>
+      <span className="team-name" title={team.name}>{team.name}</span>
       {venue && <span className="team-venue">{venue}</span>}
       <span ref={formationRef} className="team-formation">
         {team.formation}

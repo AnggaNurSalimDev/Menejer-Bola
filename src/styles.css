@@ -2806,3 +2806,173 @@ details.fold {
 @keyframes rec-blink { to { visibility: hidden; } }
 .rec-clock { font-variant-numeric: tabular-nums; min-width: 5.2em; }
 .rec-msg { flex-basis: 100%; }
+
+/* Issue #2 — langkah 1: kontrol laga dan header ringkas di HP. */
+.mobile-menu-toggle {
+  display: none;
+}
+.match-day-notice {
+  margin: 8px 0;
+  color: #ffd43b;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .app {
+    padding-block: 8px;
+    padding-left: max(10px, env(safe-area-inset-left, 0px));
+    padding-right: max(10px, env(safe-area-inset-right, 0px));
+  }
+  .scoreboard {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+  .score {
+    padding: 3px 8px;
+    font-size: 1.3rem;
+    white-space: nowrap;
+  }
+  .clock {
+    font-size: 0.72rem;
+  }
+  .scoreboard .team-label {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    align-items: center;
+    gap: 2px 4px;
+  }
+  .scoreboard .team-label > svg,
+  .scoreboard .team-swatch {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: center;
+  }
+  .scoreboard .team-name {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    font-size: 0.85rem;
+    line-height: 1.2;
+  }
+  .scoreboard .team-venue,
+  .scoreboard .team-formation,
+  .scoreboard .team-philosophy,
+  .scoreboard .team-mentality {
+    grid-column: 1 / -1;
+    justify-self: center;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 0.7rem;
+    text-align: center;
+  }
+  .scout-bar {
+    gap: 4px 8px;
+    margin: 4px 0;
+    padding: 4px 6px;
+    font-size: 0.75rem;
+    line-height: 1.3;
+  }
+  .scout-bar > span:first-child {
+    flex: 1 1 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .scout-bar label,
+  .scout-bar select {
+    max-width: 100%;
+  }
+  .scout-bar .link-btn,
+  .scout-bar select {
+    font-size: inherit;
+    min-height: 28px;
+  }
+  .scout-bar .absence-line {
+    font-size: inherit;
+    gap: 2px 8px;
+  }
+  .tabs-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+  .tabs-bar .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+    min-width: 0;
+    overflow: visible;
+    width: 100%;
+  }
+  .tabs-bar .tabs button {
+    min-width: 0;
+    min-height: 34px;
+    padding: 4px 2px;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .mobile-menu-toggle {
+    display: block;
+    padding: 6px 8px;
+    min-height: 34px;
+    border: 1px solid #495057;
+    border-radius: 6px;
+    background: #23292f;
+    color: inherit;
+    font: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
+  }
+  .mobile-menu-toggle:focus-visible {
+    outline: 2px solid #ffe066;
+    outline-offset: 2px;
+  }
+  .tabs-bar .lang-switch {
+    display: none;
+    position: relative;
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    margin: 0 0 4px;
+    padding: 6px;
+    border: 1px solid #343a40;
+    border-radius: 6px;
+    gap: 6px;
+  }
+  .tabs-bar .lang-switch.is-open {
+    display: flex;
+  }
+  .tabs-bar .lang-switch .menu-link,
+  .tabs-bar .lang-switch .exit-confirm,
+  .tabs-bar .manager-chip {
+    margin-right: 0;
+  }
+  .tabs-bar .lang-switch button,
+  .tabs-bar .lang-switch .feedback-link {
+    min-height: 32px;
+  }
+  .tabs-bar .lang-switch .feedback-link {
+    display: inline-flex;
+    align-items: center;
+  }
+  .tabs-bar .manager-chip {
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+  }
+  .tabs-bar .music-control {
+    position: static;
+  }
+  .tabs-bar .music-pop {
+    top: 100%;
+    right: 0;
+    max-width: 100%;
+  }
+}
