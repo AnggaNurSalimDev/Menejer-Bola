@@ -61,7 +61,7 @@ import { THROW_IN, throwRange } from '../src/engine/simulation.js';
 import { logoErrors, initials, cleanLogoText, contrastColor, defaultLogo } from '../src/engine/logo.js';
 import { readSaves, writeSlot, deleteSlot, slotSummary, SLOTS, SAVE_KEY } from '../src/saves.js';
 import { updateProfile, colorDistance } from '../src/engine/league.js';
-import { createLeague, leagueErrors, buildMatchTeams, completeWeek, standings, parseLeague, newSeason, buyPlayer, sellPlayer, setStarter, playerValue, clubById, roleGroup, clubLogo, roleReference, setActiveTemplate, understandingFor, familiarityOf, statKey, currentRound, topPlayers, restTired, setTraining, clubStrength, simulateToUserMatch, TIERS, isKnockout, userFixture, packLeague, migrateLeague, matchReportFromState, effectiveLineup, isAvailable, wageBill, renewContract, seasonOver, absentPlayers, LEAGUE, quickResult, starterPlayers } from '../src/engine/league.js';
+import { createLeague, leagueErrors, buildMatchTeams, completeWeek, standings, parseLeague, newSeason, buyPlayer, sellPlayer, setStarter, playerValue, clubById, roleGroup, clubLogo, roleReference, setActiveTemplate, understandingFor, familiarityOf, statKey, currentRound, topPlayers, restTired, setTraining, clubStrength, simulateToUserMatch, TIERS, isKnockout, userFixture, packLeague, migrateLeague, matchReportFromState, effectiveLineup, isAvailable, wageBill, renewContract, seasonOver, absentPlayers, LEAGUE, quickResult, starterPlayers, carriedFit } from '../src/engine/league.js';
 import { CLUB_STYLES, STYLE_KEYS, styleTactics, styleErrors, randomStyle } from '../src/engine/clubStyles.js';
 import { GROUP_ZONES, groupErrors, activeGroup, groupPassBonus, renameInGroups } from '../src/engine/groups.js';
 import { scriptErrors, renameInScripts, SCRIPT_ZONES, triggerMet, advanceScript } from '../src/engine/scripts.js';
@@ -1231,7 +1231,17 @@ console.log('Statistik pemain, umur, potensi, kondisi, latihan (15 Nov)');
   const myRows = Object.entries(l1.pstats[key] ?? {}).filter(([, r]) => r[4] === lg0.userClubId);
   check('laga pengguna tercatat di statistik ajang (rating dari engine)', myRows.length >= 11 && myRows.reduce((a, [, r]) => a + r[1], 0) === g.home ? [] : [`${myRows.length}`]);
   const me1 = clubById(l1, l1.userClubId);
-  check('kondisi pemain yang main turun (lalu pulih per hari, maks 100)', me1.players.some((p) => p.fit < 100) && me1.players.every((p) => p.fit >= 0 && p.fit <= 100) ? [] : ['salah']);
+  // 7 Des: hanya sebagian tenaga terkuras yang terbawa, jadi jalur lama (pulih sepekan sekaligus) bisa
+  // kembali 100%. Penurunan diperiksa di jalur karier (pemulihan per hari), jalur yang dipakai game.
+  const daily = clubById(completeWeek(CAR.withCareer(lg0), g.home, g.away, null, rep), lg0.userClubId);
+  check('kondisi pemain yang main turun, tetap 0–100 (karier & jalur lama)', daily.players.some((p) => p.fit < 100) && [...daily.players, ...me1.players].every((p) => p.fit >= 0 && p.fit <= 100) ? [] : ['salah']);
+  let badFit = false;
+  try {
+    carriedFit(100, 1.5);
+  } catch {
+    badFit = true;
+  }
+  check('kondisi terbawa: 60% dari yang terkuras, tidak pernah naik, input salah ditolak', carriedFit(100, 0.32) === 59 && carriedFit(50, 0.9) === 50 && carriedFit(20, 0) === 20 && carriedFit(15, 0) === 15 && badFit ? [] : ['salah']);
   check('pemulihan (jalur lama): 3 hari normal = +33, tidak lewat 100', recover(50, 3) === 83 && recover(90, 3) === 100 && recover(50, 3, 'berat') === 77 ? [] : ['salah']);
   // Satu musim: statistik semua kasta, top skor, penghargaan.
   let lg = lg0;

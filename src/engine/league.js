@@ -406,6 +406,18 @@ export function userFixture(league) {
 
 export const isKnockout = (round) => round.comp !== COMP.liga && !(round.comp === COMP.elite && round.stage.startsWith('G'));
 
+// Kondisi yang terbawa ke laga berikutnya (7 Des): hanya sebagian tenaga yang terkuras di laga.
+// Diukur: satu laga memakan ±68 poin, pemulihan sepekan pada latihan 60% hanya ±48 → lelah menumpuk.
+export const MATCH_CARRY = 0.6;
+export function carriedFit(fit, energy) {
+  if (!(Number.isFinite(fit) && fit >= 0 && fit <= 100)) throw new RangeError(`carriedFit: kondisi tidak valid ${fit}`);
+  if (!(energy >= 0 && energy <= 1)) throw new RangeError(`carriedFit: tenaga tidak valid ${energy}`);
+  const cost = Math.max(0, fit - energy * 100);
+  const next = Math.max(Math.min(fit, 20), fit - Math.round(cost * MATCH_CARRY));
+  if (next > fit || next < 0) throw new Error(`carriedFit: invariant dilanggar ${fit} -> ${next}`);
+  return next;
+}
+
 // Rekam hasil laga pengguna (skor dari sudut klub pengguna), hitung cepat laga lain, maju satu pekan.
 // report (14 Nov, opsional) = laporan laga pengguna dari engine:
 //   { injuries: [{ uid, severity }], yellows: [{ uid, n }], reds: [uid] }
@@ -520,7 +532,7 @@ export function completeWeek(league, userGoals, oppGoals, userTactics = null, re
     const starters = new Set(Object.values(effectiveLineup({ ...c, players }, isUser ? league.userFormation : null, { rotate: !isUser }).lineup));
     players = players.map((p) => {
       let fit = p.fit ?? 100;
-      if (isUser && userEnergy.has(p.uid)) fit = Math.min(fit, Math.round(userEnergy.get(p.uid) * 100));
+      if (isUser && userEnergy.has(p.uid)) fit = carriedFit(fit, userEnergy.get(p.uid));
       else if (!isUser && played?.has(p.uid)) fit = Math.max(20, fit - rng.int(DEV.aiMatchCost[0], DEV.aiMatchCost[1]));
       // Hari demi hari (17 Nov): kondisi klub pengguna pulih per hari di career.advanceDay (latihan /
       // istirahat), dan 70% perkembangannya datang dari hari latihan — di sini hanya bagian bulanan.
