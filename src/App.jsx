@@ -41,6 +41,12 @@ const SUB_NOTICE_TICKS = 50;
 const TABS = ['league', 'match', 'team', 'subs', 'squad', 'market'];
 const LEAGUE_ONLY_TABS = new Set(['league', 'squad', 'market']);
 const TAB_LABEL = { league: tk('Kompetisi'), match: tk('Pertandingan'), team: tk('Taktik'), subs: tk('Pergantian'), squad: tk('Skuad'), market: tk('Bursa') };
+const NAV_GROUPS = [
+  { id: 'career', label: TAB_LABEL.league, tabs: ['league'] },
+  { id: 'match', label: tk('Laga'), tabs: ['match', 'subs'] },
+  { id: 'squad', label: tk('Tim'), tabs: ['squad', 'market'] },
+  { id: 'tactics', label: TAB_LABEL.team, tabs: ['team'] },
+];
 
 // Gaya lawan (7 Nov): pilihan pengguna disimpan di perangkat; "acak" ditentukan dari seed laga
 // (seed sama → gaya sama, jadi ?seed=… tetap memutar ulang laga yang sama).
@@ -162,6 +168,17 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
   const tabRef = useRef(tab);
   tabRef.current = tab;
   const guide = useGuide();
+  const navGroups = NAV_GROUPS.filter((group) => group.tabs.some((k) => initialLeague || !LEAGUE_ONLY_TABS.has(k)));
+  const activeGroup = navGroups.find((group) => group.tabs.includes(tab));
+  useEffect(() => {
+    if (guide.open) return;
+    window.scrollTo(0, 0);
+    document.querySelector('.app')?.scrollTo(0, 0);
+    if (tab === 'league') {
+      const action = document.querySelector('.day-panel .day-actions button:not([disabled])');
+      action?.focus({ preventScroll: true });
+    }
+  }, [guide.open, tab]);
   const subToastRef = useRef(null);
   const scriptChipRef = useRef(null);
   // Komentator & penonton (16 Nov): selisih state antar-bingkai → kalimat, sorak, peluit.
@@ -790,17 +807,16 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
 
       {/* Satu baris (14 Nov): tab di kiri, menu/manajer/bahasa di kanan — hemat satu baris layar. */}
       <div className="tabs-bar">
-        <nav className="tabs" role="tablist" aria-label={t('Tampilan')}>
-          {TABS.filter((k) => league || !LEAGUE_ONLY_TABS.has(k)).map((k) => (
+        <nav className="tabs grouped-tabs" aria-label={t('Tampilan')}>
+          {navGroups.map((group) => (
             <button
-              key={k}
+              key={group.id}
               type="button"
-              role="tab"
-              aria-selected={tab === k}
-              className={tab === k ? 'is-active' : undefined}
-              onClick={() => openTab(k)}
+              aria-pressed={activeGroup?.id === group.id}
+              className={activeGroup?.id === group.id ? 'is-active' : undefined}
+              onClick={() => openTab(group.tabs.includes(tab) ? tab : group.tabs[0])}
             >
-              {t(TAB_LABEL[k])}
+              {t(group.label)}
             </button>
           ))}
         </nav>
@@ -851,6 +867,22 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
           ))}
         </div>
       </div>
+
+      {activeGroup?.tabs.length > 1 && (
+        <nav className="context-tabs" aria-label={t(activeGroup.label)}>
+          {activeGroup.tabs.map((k) => (
+            <button key={k} type="button" aria-pressed={tab === k} className={tab === k ? 'is-active' : undefined} onClick={() => openTab(k)}>
+              {t(TAB_LABEL[k])}
+            </button>
+          ))}
+        </nav>
+      )}
+      {!notMatchDay && activeGroup?.id !== 'match' && (running || leagueInProgress || breakState?.period === 'halftime') && (
+        <div className="context-tabs quick-match-actions">
+          <button type="button" onClick={() => openTab('match')}>{t(TAB_LABEL.match)}</button>
+          <button type="button" onClick={() => openTab('subs')}>{t(TAB_LABEL.subs)}</button>
+        </div>
+      )}
 
       <div ref={whistleRef} className="whistle-banner" hidden aria-live="polite" />
       <div ref={subToastRef} className="sub-toast" hidden aria-live="polite" />
