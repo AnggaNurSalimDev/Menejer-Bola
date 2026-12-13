@@ -290,7 +290,7 @@ export default function TeamTab({ state, teamId, simulation, onChange, namesById
       {view === 'tactics' && (
         <>
       {templates && (
-        <Fold id="templates" className="strategy" title={<span className="strategy__title">{t('Template taktik')}</span>} summary={templates.summary} defaultOpen={false}>
+        <Fold id="templates" className="strategy" title={<span className="strategy__title">{t('Template taktik')}</span>} summary={templates.summary} defaultOpen>
           <TemplatePanel {...templates} currentComplexity={complexityOf(team.tactics)} disabled={locked} />
         </Fold>
       )}
@@ -318,19 +318,15 @@ export default function TeamTab({ state, teamId, simulation, onChange, namesById
           summary={phasesMatchBase ? baseFormation : `${baseFormation} (${t('tanpa bola {a}, dengan bola {b}', { a: team.tactics.outOfPossession.formation, b: team.tactics.inPossession.formation })})`}
           defaultOpen
         >
-          <div className="tac-options" role="group" aria-label={t('Formasi dasar')}>
-            {Object.keys(FORMATIONS).map((f) => (
-              <button
-                key={f}
-                type="button"
-                className={baseFormation === f ? 'is-active' : undefined}
-                disabled={locked}
-                onClick={() => setTactic({ baseFormation: f, inPossession: { formation: f }, outOfPossession: { formation: f } }, `${t('Formasi dasar')} ${f}`)}
-              >
-                {f}
-              </button>
-            ))}
-          </div>
+          <label className="basic-formation">
+            <span>{t('Formasi dasar')}</span>
+            <select value={baseFormation} disabled={locked} onChange={(e) => {
+              const f = e.target.value;
+              setTactic({ baseFormation: f, inPossession: { formation: f }, outOfPossession: { formation: f } }, `${t('Formasi dasar')} ${f}`);
+            }}>
+              {Object.keys(FORMATIONS).map((f) => <option key={f} value={f}>{f}</option>)}
+            </select>
+          </label>
           <p className="strategy__hint">
             {phasesMatchBase
               ? t('Dipakai saat dengan bola dan tanpa bola. Ubah per fase di kolom bawah bila perlu; nyalakan "Bayangan" di gambar untuk melihat perpindahan pemain.')
@@ -348,7 +344,7 @@ export default function TeamTab({ state, teamId, simulation, onChange, namesById
               </>
             }
             summary={summaryOut}
-            defaultOpen={!narrow}
+            defaultOpen={false}
           >
             <Fold id="out-pos" sub title={t('Posisi (gambar)')} defaultOpen>
             <LayerPitch
@@ -431,7 +427,7 @@ export default function TeamTab({ state, teamId, simulation, onChange, namesById
               </>
             }
             summary={summaryIn}
-            defaultOpen={!narrow}
+            defaultOpen={false}
           >
             <Fold id="in-pos" sub title={t('Posisi (gambar)')} defaultOpen>
             <LayerPitch
@@ -536,12 +532,12 @@ export default function TeamTab({ state, teamId, simulation, onChange, namesById
             </>
           }
           summary={zoneSummary}
-          defaultOpen={!narrow}
+          defaultOpen={false}
         >
           <ZoneBoard players={onPitch} tactics={team.tactics} color={shirt} locked={locked} onSetTactics={setTactic} nameOf={name} scriptStats={state.stats.scriptById?.[teamId] ?? {}} groupStats={state.stats.groups?.[teamId] ?? null} lab={lab} drill={drill} />
         </Fold>
 
-        <Fold id="setpieces" className="strategy__setpieces" title={t('Bola mati')} summary={`${t('pojok')} ${t(CORNER_LABEL[team.tactics.corner])} · ${t('tendangan bebas')} ${t(FREE_KICK_LABEL[team.tactics.freeKick])}`} defaultOpen={!narrow}>
+        <Fold id="setpieces" className="strategy__setpieces" title={t('Bola mati')} summary={`${t('pojok')} ${t(CORNER_LABEL[team.tactics.corner])} · ${t('tendangan bebas')} ${t(FREE_KICK_LABEL[team.tactics.freeKick])}`} defaultOpen={false}>
           <Choice
             label={t('Sepak pojok')}
             value={team.tactics.corner}
