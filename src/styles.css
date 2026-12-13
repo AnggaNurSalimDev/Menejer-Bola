@@ -2976,3 +2976,20 @@ details.fold {
     max-width: 100%;
   }
 }
+
+/* Issue #2: four primary destinations, contextual controls, and progressive disclosure. */
+.tabs-bar .grouped-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; flex: 1 1 auto; min-width: 0; }
+.grouped-tabs button { min-width: 0; min-height: 38px; white-space: normal; }
+.context-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.context-tabs button { min-height: 36px; padding: 6px 12px; border-radius: 6px; border: 1px solid #495057; background: #23292f; color: inherit; font: inherit; cursor: pointer; }
+.context-tabs button.is-active { border-color: #ffe066; color: #ffe066; }
+.context-tabs button:focus-visible, .career-disclosure summary:focus-visible, .basic-formation select:focus-visible, .competition-choice select:focus-visible { outline: 2px solid #ffe066; outline-offset: 2px; }
+.basic-formation, .competition-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 8px; }
+.basic-formation select, .competition-choice select { min-height: 38px; max-width: 100%; color: inherit; background: #23292f; border: 1px solid #495057; border-radius: 6px; padding: 5px 10px; font: inherit; }
+.career-disclosure { border: 1px solid #343a40; border-radius: 8px; padding: 8px; margin-block: 8px; min-width: 0; }
+.career-disclosure > summary { cursor: pointer; font-weight: 700; padding: 6px; }
+@media (max-width: 640px) {
+  .tabs-bar .grouped-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+  .tabs-bar .grouped-tabs button { min-height: 42px; font-size: .75rem; padding-inline: 2px; }
+  .context-tabs button { min-height: 40px; }
+}
