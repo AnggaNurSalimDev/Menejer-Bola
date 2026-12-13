@@ -341,6 +341,8 @@ export const EN = Object.freeze({
   'Laga liga belum selesai — keluar akan mengulang laga pekan ini.': "The league match isn't finished — leaving will replay this week's match.",
   'Menu utama': 'Main menu',
   Menu: 'Menu',
+  Laga: 'Match',
+  Tim: 'Team',
   Manajer: 'Manager',
   'Profil klub': 'Club profile',
   'Simpan profil': 'Save profile',
