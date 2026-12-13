@@ -48,7 +48,7 @@ export const intensityOfLoad = (load) => (load < 45 ? 'ringan' : load < 75 ? 'no
 export const loadOfIntensity = (i) => ({ ringan: 35, normal: 60, berat: 85 })[i] ?? 60;
 // Hari demi hari (klub pengguna): pemulihan kondisi per hari menurut jenis hari; perkembangan stat
 // dibagi: 30% bulanan (pengalaman laga) + 70% dari hari latihan (±12,7 hari latihan/bulan pada 60%, diukur).
-export const DAILY = Object.freeze({ recoverRest: 15, recoverTraining: 1, monthlyShare: 0.3, perTrainingDay: 0.7 / 12.7 });
+export const DAILY = Object.freeze({ recoverRest: 15, recoverTraining: 5, recoverPostMatch: 20, monthlyShare: 0.3, perTrainingDay: 0.7 / 12.7 });
 const INTENSITY_GROWTH = { ringan: 0.8, normal: 1, berat: 1.25 };
 export const INTENSITY_INJURY = Object.freeze({ ringan: 0.7, normal: 1, berat: 1.4 });
 const FOCUS_STATS = {
@@ -153,6 +153,14 @@ export function retireChance(age) {
   if (age >= DEV.retireAt) return 1;
   if (age < DEV.retireFrom) return 0;
   return 0.3 + 0.2 * (age - DEV.retireFrom);
+}
+
+// Kondisi karier harian (13 Des): skema moderat, tanpa mengubah pengurasan tenaga di laga.
+export function recoverDaily(fit, kind, absent = false) {
+  if (!(Number.isFinite(fit) && fit >= 0 && fit <= 100)) throw new RangeError(`recoverDaily: kondisi ${fit}`);
+  const rates = { laga: 0, pemulihan: DAILY.recoverPostMatch, istirahat: DAILY.recoverRest, latihan: absent ? DAILY.recoverRest : DAILY.recoverTraining };
+  if (!Object.hasOwn(rates, kind)) throw new RangeError(`recoverDaily: jenis hari ${kind}`);
+  return Math.min(100, fit + rates[kind]);
 }
 
 // Kondisi setelah babak: pulih `days` hari.
