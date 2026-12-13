@@ -361,13 +361,16 @@ export default function LeagueTab({ league, onChange, locked, onGoMatch }) {
         </section>
       )}
 
-      <nav className="comp-nav" aria-label={t('Kompetisi')}>
-        {VIEWS.map((v) => (
-          <button key={v} type="button" className={v === view ? 'is-active' : undefined} aria-pressed={v === view} onClick={() => setView(v)}>
-            {VIEW_LABEL[v] ? t(VIEW_LABEL[v]) : compLabel(v)}
-          </button>
-        ))}
-      </nav>
+      <details className="career-disclosure">
+        <summary>{t('Kompetisi')}</summary>
+        <label className="competition-choice">
+          <span>{t('Kompetisi')}</span>
+          <select value={view} onChange={(e) => setView(e.target.value)}>
+            {VIEWS.map((v) => (
+              <option key={v} value={v}>{VIEW_LABEL[v] ? t(VIEW_LABEL[v]) : compLabel(v)}</option>
+            ))}
+          </select>
+        </label>
 
       {view === 'liga' && (
         <section aria-label={t('Klasemen')}>
@@ -418,9 +421,10 @@ export default function LeagueTab({ league, onChange, locked, onGoMatch }) {
       {view === 'jadwal' && <MySchedule league={league} userId={user.id} />}
       {view === 'sejarah' && <HistoryView league={league} />}
       {view === 'manajer' && <ManagerView league={league} />}
+      </details>
 
-      <section aria-label={t('Profil klub')}>
-        <h4>{t('Profil klub')}</h4>
+      <details className="career-disclosure">
+        <summary>{t('Profil klub')}</summary>
         {editing ? (
           <>
             <ProfileEditor value={editing} onChange={setEditing} disabled={locked} />
@@ -454,7 +458,7 @@ export default function LeagueTab({ league, onChange, locked, onGoMatch }) {
           </div>
         )}
         <p className="tac-note">{t('Progres karier disimpan otomatis di perangkat ini. Karier baru atau slot lain: lewat Menu utama.')}</p>
-      </section>
+      </details>
     </div>
   );
 }
