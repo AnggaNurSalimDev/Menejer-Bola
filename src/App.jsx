@@ -270,7 +270,7 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
     const lg = leagueRef.current;
     if (lg.season !== leagueMatch.season || lg.week !== leagueMatch.week) return; // liga berubah di tengah jalan: jangan catat
     recordedRef.current = leagueMatch.key;
-    const g = breakState.stats.goals;
+    const g = breakState.abandonment?.resultGoals ?? breakState.stats.goals;
     const final = simulation.getState();
     setLeague(closeUserRound(lg, g.home, g.away, final.teams.home.tactics, matchReportFromState(final, 'home')));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1041,6 +1041,7 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
 function BreakScreen({ state, home, away, onContinue, continueLabel, namesById }) {
   const isHalftime = state.period === 'halftime';
   const { stats } = state;
+  const resultGoals = state.abandonment?.resultGoals ?? stats.goals;
   const total = stats.possessionTicks[home.id] + stats.possessionTicks[away.id];
   const homeShare = percent(stats.possessionTicks[home.id], total);
   const rows = [
@@ -1055,10 +1056,11 @@ function BreakScreen({ state, home, away, onContinue, continueLabel, namesById }
         <p className="break-score">
           <span>{home.name}</span>
           <strong>
-            {stats.goals[home.id]} – {stats.goals[away.id]}
+            {resultGoals[home.id]} – {resultGoals[away.id]}
           </strong>
           <span>{away.name}</span>
         </p>
+        {state.abandonment && <p className="break-note">{t('Laga dihentikan: kurang dari 7 pemain.')}</p>}
         {/* Akhir laga (15 Nov): rating jadi isi utama; statistik tim dilipat supaya kartu muat layar. */}
         <details className="break-details" open={isHalftime}>
           <summary>{t('Statistik laga')}</summary>

@@ -52,23 +52,28 @@ export function ratingOf(s, { role, minutes, teamGoals, oppGoals }) {
 }
 
 // Rating & ringkasan semua pemain yang turun di laga (state akhir engine).
-export function matchRatings(state) {
+export function matchPlayerReports(state) {
   const total = Math.max(1, state.tick);
   const goals = state.stats.goals;
+  const duration = state.abandonment?.clock ? state.abandonment.clock.minute + state.abandonment.clock.second / 60 : 90;
   const out = {};
   const add = (p, from, to) => {
     if (out[p.id]) return;
-    const minutes = Math.round((90 * Math.max(0, to - from)) / total);
-    if (minutes < MIN_MINUTES) return;
+    const minutes = Math.round((duration * Math.max(0, to - from)) / total);
+    if (to <= from && !state.pstats?.[p.id]) return;
     const s = state.pstats?.[p.id] ?? emptyPlayerStat();
     const teamGoals = goals[p.teamId];
     const oppGoals = Object.entries(goals).find(([id]) => id !== p.teamId)?.[1] ?? 0;
-    out[p.id] = { teamId: p.teamId, role: p.role, minutes, goals: s.goals, assists: s.assists, rating: ratingOf(s, { role: p.role, minutes, teamGoals, oppGoals }), energy: p.condition?.energy ?? null };
+    out[p.id] = { teamId: p.teamId, role: p.role, minutes, goals: s.goals, assists: s.assists, rating: minutes >= MIN_MINUTES ? ratingOf(s, { role: p.role, minutes, teamGoals, oppGoals }) : null, energy: p.condition?.energy ?? null };
   };
   for (const p of state.players) add(p, p.subbedOn ?? 0, state.tick);
   for (const p of state.subbedOff ?? []) add(p, p.subbedOn ?? 0, p.tick);
   for (const p of state.sentOff ?? []) add(p, p.subbedOn ?? 0, p.tick);
   return out;
+}
+
+export function matchRatings(state) {
+  return Object.fromEntries(Object.entries(matchPlayerReports(state)).filter(([, r]) => r.rating !== null));
 }
 
 // Pemain terbaik laga (rating tertinggi; seri → gol, lalu id).

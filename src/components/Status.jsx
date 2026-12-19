@@ -24,7 +24,7 @@ export function absenceLabel(type) {
 export function absenceText(absence) {
   if (!absence) return '';
   const detail = absence.detail && DETAIL_LABEL[absence.detail] ? ` (${t(DETAIL_LABEL[absence.detail])})` : '';
-  return `${absenceLabel(absence.type)}${detail} · ${t('{n} pekan', { n: absence.weeks })}`;
+  return `${absenceLabel(absence.type)}${detail} · ${(absence.type === 'skors' ? t('{n} laga', { n: absence.weeks }) : t('{n} pekan', { n: absence.weeks }))}`;
 }
 
 export function AbsenceBadge({ absence }) {

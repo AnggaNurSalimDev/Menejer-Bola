@@ -281,6 +281,7 @@ export default function TeamTab({ state, teamId, simulation, onChange, namesById
           <p className="team-tab__meta">
             {minute} · {t('Bentuk: {a} tanpa bola / {b} dengan bola', { a: team.tactics.outOfPossession.formation, b: team.tactics.inPossession.formation })} ·{' '}
             {t('Pergantian {u}/{m}', { u: used, m: SUBS.max })}
+            {view === 'subs' && <> · {t('Kesempatan {u}/{m}', { u: team.subWindowsUsed ?? 0, m: SUBS.maxWindows })}</>}
             {team.subQueue.length > 0 ? ` (+${team.subQueue.length} ${t('antre')})` : ''}
           </p>
         </div>

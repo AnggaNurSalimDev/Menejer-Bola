@@ -226,8 +226,8 @@ export function createMatchState(home, away) {
       // chaserId: pemain yang sedang menjemput/menekan bola untuk tim ini.
       // runnerId/runTarget/runTicks: penyerang yang sedang berlari ke belakang garis bek.
       // philosophy: kunci filosofi pelatih (philosophy.js).
-      [home.id]: { id: home.id, name: home.name, colors: home.colors, philosophy: home.philosophy ?? 'seimbang', bench: (home.bench ?? []).map((p) => benchEntry(home.id, p)), subsUsed: 0, subQueue: [], tactics: defaultTactics(home.formation), baseTactics: defaultTactics(home.formation), activeTactics: defaultTactics(home.formation), shapeBlend: 0, lostAt: null, wonAt: null, counterIds: [], cornerAt: null, attacksRight: true, ...emptyTeamRoles() },
-      [away.id]: { id: away.id, name: away.name, colors: away.colors, philosophy: away.philosophy ?? 'seimbang', bench: (away.bench ?? []).map((p) => benchEntry(away.id, p)), subsUsed: 0, subQueue: [], tactics: defaultTactics(away.formation), baseTactics: defaultTactics(away.formation), activeTactics: defaultTactics(away.formation), shapeBlend: 0, lostAt: null, wonAt: null, counterIds: [], cornerAt: null, attacksRight: false, ...emptyTeamRoles() },
+      [home.id]: { id: home.id, name: home.name, colors: home.colors, philosophy: home.philosophy ?? 'seimbang', bench: (home.bench ?? []).map((p) => benchEntry(home.id, p)), subsUsed: 0, subWindowsUsed: 0, subQueue: [], tactics: defaultTactics(home.formation), baseTactics: defaultTactics(home.formation), activeTactics: defaultTactics(home.formation), shapeBlend: 0, lostAt: null, wonAt: null, counterIds: [], cornerAt: null, attacksRight: true, ...emptyTeamRoles() },
+      [away.id]: { id: away.id, name: away.name, colors: away.colors, philosophy: away.philosophy ?? 'seimbang', bench: (away.bench ?? []).map((p) => benchEntry(away.id, p)), subsUsed: 0, subWindowsUsed: 0, subQueue: [], tactics: defaultTactics(away.formation), baseTactics: defaultTactics(away.formation), activeTactics: defaultTactics(away.formation), shapeBlend: 0, lostAt: null, wonAt: null, counterIds: [], cornerAt: null, attacksRight: false, ...emptyTeamRoles() },
     },
     ball: createInitialBall(home.id),
     players: [...placeTeam(home, true), ...placeTeam(away, false)],
@@ -268,6 +268,7 @@ export function createMatchState(home, away) {
 
 // Jam yang ditampilkan: 45 menit per babak, walau satu babak hanya 5 menit nyata.
 export function gameClock(state) {
+  if (state.abandonment?.clock) return state.abandonment.clock;
   if (!PERIODS.includes(state.period)) throw new RangeError(`gameClock: babak tidak dikenal "${state.period}"`);
   const fraction = Math.min(1, state.periodTick / HALF_TICKS);
   const half = state.period === 'first' ? 0 : state.period === 'halftime' ? 0 : 1;
@@ -294,7 +295,7 @@ export function validateMatchState(state, teams = []) {
   for (const e of validateSentOff(sentOff, state.players)) errors.push(`kartu merah: ${e}`);
   for (const teamId of Object.keys(state.teams)) {
     const mine = state.players.filter((p) => p.teamId === teamId);
-    if (mine.length < SENDOFF.minPlayers) errors.push(`tim ${teamId}: hanya ${mine.length} pemain`);
+    if (mine.length < SENDOFF.minPlayers && !(state.period === 'fulltime' && state.abandonment?.teams?.includes(teamId))) errors.push(`tim ${teamId}: hanya ${mine.length} pemain`);
     if (state.stats && sentOff.filter((p) => p.teamId === teamId && p.card !== 'injury').length !== state.stats.reds[teamId]) {
       errors.push(`tim ${teamId}: jumlah kartu merah tidak cocok dengan pemain yang keluar`);
     }
@@ -315,7 +316,7 @@ export function validateMatchState(state, teams = []) {
     if (new Set(numbers).size !== numbers.length) errors.push(`tim ${teamId}: nomor punggung ganda`);
 
     const keepers = own.filter((p) => p.role === 'GK').length;
-    if (keepers !== 1) errors.push(`tim ${teamId}: ${keepers} kiper, harus 1`);
+    if (keepers !== (own.length === 0 && state.abandonment ? 0 : 1)) errors.push(`tim ${teamId}: ${keepers} kiper, harus 1`);
   }
 
   for (const p of state.players) {

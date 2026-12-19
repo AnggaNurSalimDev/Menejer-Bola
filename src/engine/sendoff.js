@@ -15,7 +15,7 @@ export const SENDOFF = Object.freeze({
   waitTicks: 70, // jeda bola mati menunggu pemain keluar paling lama 7 dtk (lalu dianggap sudah keluar)
   goalMouthClear: 12, // meter dari tengah gawang: jangan keluar lewat gawang, pakai garis samping
   emergencyKeeperStat: 4, // stat kiper bek yang dipaksa jaga gawang
-  minPlayers: 7, // aturan: laga dihentikan bila kurang dari 7 (di sini dijaga lewat invariant)
+  minPlayers: 7, // aturan: laga dihentikan bila kurang dari 7
 });
 
 const LINES = Object.freeze([

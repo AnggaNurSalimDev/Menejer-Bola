@@ -12,7 +12,7 @@ import { createMatchState, validateMatchState, gameClock } from '../src/engine/s
 import { createSimulation, HIGH_LINE } from '../src/engine/simulation.js';
 import { createRng } from '../src/engine/rng.js';
 import { matchInjuries } from '../src/engine/injury.js';
-import { koWinner, roundDates } from '../src/engine/calendar.js';
+import { koWinner, roundDates, roundDate } from '../src/engine/calendar.js';
 import { matchRatings } from '../src/engine/playerStats.js';
 import { TEMPLATE_KEYS, templateErrors, templateComplexity, templateBase, templateDetails, complexityOf, effectiveUnderstanding, rankTemplates, weakSpots, fitDetail, bestRoleFor, betterTemplatesFor } from '../src/engine/tacticTemplates.js';
 import { recover, recoverDaily, developMonth, overall, retireChance, potentialRange, toStars } from '../src/engine/development.js';
@@ -929,7 +929,7 @@ console.log('Profil karier, logo & simpanan (14 Nov)');
   const v1 = { ...createLeague(3), version: 1 };
   delete v1.profile;
   const mig = parseLeague(JSON.stringify(v1));
-  check('liga v1 (sebelum menu utama) dimigrasi: profil bawaan, valid', mig && mig.version === 7 && mig.profile.managerName === 'Manajer' && logoErrors(mig.profile.logo).length === 0 ? [] : ['gagal']);
+  check('liga v1 (sebelum menu utama) dimigrasi: profil bawaan, valid', mig && mig.version === 8 && mig.profile.managerName === 'Manajer' && logoErrors(mig.profile.logo).length === 0 ? [] : ['gagal']);
 
   // Simpanan dengan penyimpanan tiruan.
   const mem = () => {
@@ -1047,7 +1047,7 @@ console.log('Cedera, absen, skorsing & kontrak (14 Nov)');
   const lgY = { ...lg, clubs: lg.clubs.map((c) => (c.id === me.id ? { ...c, players: c.players.map((p) => (p.uid === yUid ? { ...p, yellows: 4 } : p)) } : c)) };
   const w1 = completeWeek(lgY, 1, 0, null, { injuries: [{ uid: starterUid, severity: 'berat' }], reds: [benchUid], yellows: [{ uid: yUid, n: 1 }] });
   const pl = (l, uid) => clubById(l, l.userClubId).players.find((p) => p.uid === uid);
-  check('cedera berat dari laga → absen cedera 6–10 pekan', pl(w1, starterUid).absence?.type === 'cedera' && pl(w1, starterUid).absence.weeks >= 6 && pl(w1, starterUid).absence.weeks <= 10 ? [] : [JSON.stringify(pl(w1, starterUid).absence)]);
+  check('cedera berat dari laga → absen cedera 6–10 pekan', pl(w1, starterUid).absence?.type === 'cedera' && (pl(w1, starterUid).absence.untilDay - roundDate(lg.season, lg.week)) / (7 * 86400000) >= 6 && (pl(w1, starterUid).absence.untilDay - roundDate(lg.season, lg.week)) / (7 * 86400000) <= 10 ? [] : [JSON.stringify(pl(w1, starterUid).absence)]);
   check('kartu merah → skorsing 1 laga', pl(w1, benchUid).absence?.type === 'skors' && pl(w1, benchUid).absence.weeks === 1 ? [] : [JSON.stringify(pl(w1, benchUid).absence)]);
   check('kuning ke-5 → skorsing 1 laga, hitungan kuning kembali 0', pl(w1, yUid).absence?.type === 'skors' && pl(w1, yUid).yellows === 0 ? [] : [JSON.stringify(pl(w1, yUid))]);
   const eff = effectiveLineup(clubById(w1, w1.userClubId));
@@ -1063,7 +1063,7 @@ console.log('Cedera, absen, skorsing & kontrak (14 Nov)');
   }
   check('pemain absen tidak bisa dipasang sebagai inti', starterThrow ? [] : ['diterima']);
   const w2 = completeWeek(w1, 0, 0);
-  check('skorsing selesai setelah satu pekan dilewati', pl(w2, benchUid).absence === null && pl(w2, yUid).absence === null && pl(w2, starterUid).absence.weeks === pl(w1, starterUid).absence.weeks - 1 ? [] : ['salah']);
+  check('skorsing selesai setelah laga klub; cedera memakai tanggal kalender', (userFixture(w1) ? pl(w2, benchUid).absence?.type !== 'skors' && !pl(w2, benchUid).absence?.suspensionMatches && pl(w2, yUid).absence?.type !== 'skors' && !pl(w2, yUid).absence?.suspensionMatches : pl(w2, benchUid).absence?.type === 'skors' && pl(w2, yUid).absence?.type === 'skors') && pl(w2, starterUid).absence.untilDay === pl(w1, starterUid).absence.untilDay ? [] : ['salah']);
   let badRep = false;
   try {
     completeWeek(lg, 0, 0, null, { injuries: [{ uid: 'orang-asing', severity: 'ringan' }] });
@@ -1086,7 +1086,7 @@ console.log('Cedera, absen, skorsing & kontrak (14 Nov)');
   const after = clubById(ns, ns.userClubId).players;
   const leaving = before.filter((p) => p.contract.seasons === 1).map((p) => p.uid);
   check('musim baru: kontrak habis → pemain pergi; yang diperpanjang tetap', leaving.every((u) => !after.some((p) => p.uid === u)) && after.some((p) => p.uid === shortP.uid) && pl(ns, shortP.uid).contract.seasons === 2 ? [] : ['salah']);
-  check('musim baru: skuad tetap ≥ minimum (pemain muda), susunan sah, kuning & skorsing hapus', after.length >= LEAGUE.squadMin && leagueErrors(ns).length === 0 && after.every((p) => p.yellows === 0 && p.absence?.type !== 'skors') ? [] : leagueErrors(ns).slice(0, 2));
+  check('musim baru: skuad tetap ≥ minimum (pemain muda), susunan sah, kuning hapus', after.length >= LEAGUE.squadMin && leagueErrors(ns).length === 0 && after.every((p) => p.yellows === 0) ? [] : leagueErrors(ns).slice(0, 2));
   // Klub AI: kontrak diperpanjang otomatis; yang hilang hanya karena pensiun (usia ≥ 34); skuad diisi pemain muda.
   check('musim baru: klub AI memperpanjang otomatis (hanya pensiun yang pergi), skuad ≥ 20', ns.clubs.filter((c) => c.id !== ns.userClubId).every((c) => c.players.length >= LEAGUE.aiSquadTarget && clubById(endL, c.id).players.every((p) => c.players.some((q) => q.uid === p.uid) || p.age + 1 >= 34)) ? [] : ['menyusut']);
   const v2 = JSON.parse(JSON.stringify(lg));
@@ -1099,7 +1099,7 @@ console.log('Cedera, absen, skorsing & kontrak (14 Nov)');
     delete p.yellows;
   }
   const m3 = parseLeague(JSON.stringify(v2));
-  check('liga v2 dimigrasi (lewat v3) ke v4: kontrak, pemasukan, tanpa absen', m3 && m3.version === 7 && m3.income > 0 && leagueErrors(m3).length === 0 ? [] : ['gagal']);
+  check('liga v2 dimigrasi (lewat v3) ke v4: kontrak, pemasukan, tanpa absen', m3 && m3.version === 8 && m3.income > 0 && leagueErrors(m3).length === 0 ? [] : ['gagal']);
   // Satu musim penuh: semua klub kehilangan pemain sesekali, AI juga.
   let full = createLeague(43);
   let maxAbsentAi = 0;
@@ -1199,7 +1199,7 @@ console.log('Liga 3 kasta, piala & naik-turun (15 Nov; dasar 10 Nov)');
   delete v3.history;
   v3.fixtures = [];
   const mig = migrateLeague(v3);
-  check('liga v3 (10 klub) dimigrasi ke dunia 3 kasta: valid, klub lama di Liga 1, anggaran tetap', mig && mig.version === 7 && leagueErrors(mig).length === 0 && v3.clubs.every((c) => clubById(mig, c.id).tier === 1) && mig.budget === v3.budget ? [] : mig ? leagueErrors(mig).slice(0, 2) : ['null']);
+  check('liga v3 (10 klub) dimigrasi ke dunia 3 kasta: valid, klub lama di Liga 1, anggaran tetap', mig && mig.version === 8 && leagueErrors(mig).length === 0 && v3.clubs.every((c) => clubById(mig, c.id).tier === 1) && mig.budget === v3.budget ? [] : mig ? leagueErrors(mig).slice(0, 2) : ['null']);
 }
 
 console.log('Statistik pemain, umur, potensi, kondisi, latihan (15 Nov)');
@@ -1576,7 +1576,7 @@ console.log('Hari demi hari & karier manajer (16 Nov)');
   const v6 = { ...createLeague(5), version: 6 };
   delete v6.career;
   const m = migrateLeague(v6);
-  if (!m || m.version !== 7 || m.career !== null || leagueErrors(m).length) e5.push('migrasi v6 gagal');
+  if (!m || m.version !== 8 || m.career !== null || leagueErrors(m).length) e5.push('migrasi v6 gagal');
   else {
     const w = CAR.withCareer(m);
     if (CAR.careerErrors(w).length) e5.push(...CAR.careerErrors(w));

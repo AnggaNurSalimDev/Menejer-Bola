@@ -62,6 +62,8 @@ export const EN = Object.freeze({
   'Bayangan = bola melambung · bar = tenaga menipis · titik merah = kurang percaya diri · titik oranye = on fire.':
     'Shadow = ball in the air · bar = energy running low · red dot = low confidence · orange dot = on fire.',
   'Jeda babak': 'Half-time',
+  'Kesempatan {u}/{m}': 'Windows {u}/{m}',
+  'Laga dihentikan: kurang dari 7 pemain.': 'Match abandoned: fewer than 7 players.',
   'Pertandingan selesai': 'Full time',
   'Turun minum': 'Half-time',
   'Main lagi (seed baru)': 'Play again (new seed)',

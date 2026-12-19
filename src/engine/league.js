@@ -19,7 +19,8 @@ import { INJURY, rollSeverity } from './injury.js';
 import { CLUB_DEFS, GUEST_DEFS, FOREIGN_IDS, AMATEUR_IDS, TIERS, CLUBS_PER_TIER, USER_CLUB, isGuestId } from './clubs.js';
 import { DEV, DEFAULT_TRAINING, INTENSITY_INJURY, DAILY, intensityOfLoad, loadOfIntensity, trainingErrors, overall, rollAgePot, developMonth, retireChance, recover } from './development.js';
 import { COMP, COMP_KEYS, seasonSkeleton, SKELETON_LENGTH, stagesOf, drawPairs, koWinner, shootout, tableOf, eliteGroups, groupMatchdays, roundDate } from './calendar.js';
-import { matchRatings } from './playerStats.js';
+import { matchPlayerReports } from './playerStats.js';
+import { SENDOFF } from './sendoff.js';
 import { TEMPLATE_KEYS, FAMILIARITY, learnRate, effectiveUnderstanding, understandingGap, requiredUnderstanding } from './tacticTemplates.js';
 
 export { USER_CLUB, TIERS, CLUBS_PER_TIER, COMP };
@@ -39,7 +40,8 @@ const cleanName = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, NA
 // v6 (15 Nov): template taktik & pemahaman tim — league.tactic { template, fam }, pemain.ten (babak di klub).
 // v7 (16 Nov): hari demi hari & karier manajer — league.career (lihat career.js; null = belum
 //   diisi, career.withCareer mengisinya saat dimuat). Absen antar-laga klub pengguna pindah ke undian harian.
-export const LEAGUE_VERSION = 7;
+export const LEAGUE_VERSION = 8;
+const ABSENCE_WEEK_MS = 7 * 86400000;
 
 export const LEAGUE = Object.freeze({
   clubs: TIERS.length * CLUBS_PER_TIER,
@@ -66,8 +68,8 @@ export const LEAGUE = Object.freeze({
   weeklyIncome: 2,
   // Hasil cepat (Poisson): λ = base · e^(k·selisih kekuatan) · (kandang ? homeEdge : 1).
   // k dari kalibrasi engine: 13 vs 11 → gol 1,92 vs 0,84 (rasio ±2,3 untuk selisih 2 → k ≈ 0,21).
-  // base disetel agar rata-rata gol ≈ engine (10 Nov setelah lemparan tangan: 2,40/laga).
-  quick: Object.freeze({ base: 1.05, k: 0.21, homeEdge: 1.1, maxGoals: 9 }),
+  // base/k per kasta dikalibrasi terhadap skor sepak bola nyata; lintas kasta tetap memakai k awal.
+  quick: Object.freeze({ base: 1.05, baseByTier: Object.freeze({ 1: 1.28, 2: 1.11, 3: 1.14 }), k: 0.21, kByTier: Object.freeze({ 1: 0.15, 2: 0.17, 3: 0.17 }), homeEdge: 1.2, maxGoals: 9 }),
   // Absen antar-laga per pemain per pekan (semua klub). Lihat bagian "absen & kontrak" di bawah.
   absence: Object.freeze({ illness: 0.006, illnessWeeks: [1, 2], personal: 0.003, personalWeeks: [1, 1], training: 0.004 }),
   // Laga klub AI dihitung cepat: cedera & kartu ikut diundi supaya mereka juga kehilangan pemain.
@@ -336,7 +338,11 @@ export function migrateLeague(l) {
     // Taktik yang sudah dipakai selama ini = "kustom" yang sudah cukup akrab.
     return migrateLeague({ ...l, version: 6, clubs, tactic: { template: 'kustom', fam: { kustom: 70 } } });
   }
-  if (l.version === 6) return { ...l, version: 7, career: null };
+  if (l.version === 6) return migrateLeague({ ...l, version: 7, career: null });
+  if (l.version === 7) {
+    const day = l.career?.day ?? roundDate(l.season, Math.min(l.week, l.calendar.length - 1));
+    return { ...l, version: 8, clubs: l.clubs.map((c) => ({ ...c, players: c.players.map((p) => refreshAbsence(p, day)) })) };
+  }
   return l;
 }
 
@@ -391,8 +397,10 @@ function poisson(rng, lambda, max) {
 export function quickResult(home, away, rng, { neutral = false } = {}) {
   const q = LEAGUE.quick;
   const diff = clubStrength(home) - clubStrength(away);
-  const lh = q.base * Math.exp(q.k * diff) * (neutral ? 1 : q.homeEdge);
-  const la = q.base * Math.exp(-q.k * diff);
+  const base = home.tier === away.tier ? (q.baseByTier[home.tier] ?? q.base) : q.base;
+  const k = home.tier === away.tier ? (q.kByTier[home.tier] ?? q.k) : q.k;
+  const lh = base * Math.exp(k * diff) * (neutral ? 1 : q.homeEdge);
+  const la = base * Math.exp(-k * diff);
   return { home: poisson(rng, lh, q.maxGoals), away: poisson(rng, la, q.maxGoals) };
 }
 
@@ -432,6 +440,9 @@ export function completeWeek(league, userGoals, oppGoals, userTactics = null, re
   const reportErr = uf ? matchReportErrors(league, report) : [];
   if (reportErr.length) throw new RangeError(`completeWeek: laporan laga tidak valid: ${reportErr[0]}`);
   if (!uf) report = null;
+  const today = roundDate(league.season, league.week);
+  // Ketersediaan pada tanggal laga, sebelum susunan dan statistik dihitung.
+  league = { ...league, clubs: league.clubs.map((c) => ({ ...c, players: c.players.map((p) => refreshAbsence(p, today)) })) };
   const rng = createRng(league.rngState);
   const ko = isKnockout(round);
   const resolve = (f, result) => {
@@ -445,7 +456,7 @@ export function completeWeek(league, userGoals, oppGoals, userTactics = null, re
     return { ...f, result: resolve(f, quickResult(clubById(league, f.home), clubById(league, f.away), rng, { neutral })) };
   });
   const calendar = league.calendar.map((r, i) => (i === league.week ? { ...r, fixtures: roundFixtures } : r));
-  // Absen & kartu (14 Nov). Urutan: (1) absen lama berkurang satu pekan (laga ini sudah mereka lewatkan),
+  // Absen & kartu. Urutan: (1) pulihkan menurut tanggal & kurangi skors hanya bila klub main,
   // (2) cedera & kartu dari laga ini, (3) undian absen antar-laga untuk pekan depan.
   const weekNo = league.week + 1;
   const news = [];
@@ -454,7 +465,6 @@ export function completeWeek(league, userGoals, oppGoals, userTactics = null, re
   // Statistik pemain (15 Nov): laga pengguna dari laporan engine, laga lain diundi dari hasil.
   const pstats = recordRoundStats(league, round, roundFixtures, report, rng);
   // Kondisi (15 Nov): yang main kehilangan kondisi; semua pulih menurut jumlah hari ke babak berikutnya.
-  const today = roundDate(league.season, league.week);
   const nextDay = roundDate(league.season, league.week + 1);
   const days = nextDay ? Math.round((nextDay - today) / 86400000) : 0;
   const monthTurn = nextDay !== null && new Date(nextDay).getUTCMonth() !== new Date(today).getUTCMonth();
@@ -462,7 +472,7 @@ export function completeWeek(league, userGoals, oppGoals, userTactics = null, re
   const clubs = league.clubs.map((c) => {
     const isUser = c.id === league.userClubId;
     const log = (p, type, weeks, detail = null) => isUser && news.push({ week: weekNo, uid: p.uid, name: p.fullName, type, weeks, detail });
-    let players = c.players.map((p) => tickAbsence(p));
+    let players = c.players.map((p) => refreshAbsence(p, today, playedThisWeek.has(c.id)));
     const byUid = (uid) => players.findIndex((p) => p.uid === uid);
     const setP = (i, fn) => {
       players = players.map((p, k) => (k === i ? fn(p) : p));
@@ -471,19 +481,19 @@ export function completeWeek(league, userGoals, oppGoals, userTactics = null, re
       for (const inj of report.injuries ?? []) {
         const i = byUid(inj.uid);
         const weeks = injuryWeeks(inj.severity, rng);
-        setP(i, (p) => withAbsence(p, 'cedera', weeks, inj.severity));
+        setP(i, (p) => withAbsence(p, 'cedera', weeks, inj.severity, today));
         log(players[i], 'cedera', weeks, inj.severity);
       }
       for (const uid of report.reds ?? []) {
         const i = byUid(uid);
-        setP(i, (p) => withAbsence(p, 'skors', 1, 'merah'));
+        setP(i, (p) => withAbsence(p, 'skors', 1, 'merah', today));
         log(players[i], 'skors', 1, 'merah');
       }
       for (const y of report.yellows ?? []) {
         const i = byUid(y.uid);
         const total = players[i].yellows + y.n;
         if (total >= LEAGUE.yellowLimit) {
-          setP(i, (p) => ({ ...withAbsence(p, 'skors', 1, 'kuning'), yellows: total - LEAGUE.yellowLimit }));
+          setP(i, (p) => ({ ...withAbsence(p, 'skors', 1, 'kuning', today), yellows: total - LEAGUE.yellowLimit }));
           log(players[i], 'skors', 1, 'kuning');
         } else setP(i, (p) => ({ ...p, yellows: total }));
       }
@@ -494,17 +504,17 @@ export function completeWeek(league, userGoals, oppGoals, userTactics = null, re
       const avgFit = xi.reduce((sum, u) => sum + (players[byUid(u)]?.fit ?? 100), 0) / Math.max(1, xi.length);
       if (rng.chance(Math.min(0.6, am.injury * (1 + (1 - avgFit / 100))))) {
         const i = byUid(rng.pick(xi));
-        setP(i, (p) => withAbsence(p, 'cedera', injuryWeeks(rollSeverity(rng), rng)));
+        setP(i, (p) => withAbsence(p, 'cedera', injuryWeeks(rollSeverity(rng), rng), null, today));
       }
       if (rng.chance(am.red)) {
         const i = byUid(rng.pick(xi));
-        setP(i, (p) => withAbsence(p, 'skors', 1, 'merah'));
+        setP(i, (p) => withAbsence(p, 'skors', 1, 'merah', today));
       }
       for (const uid of xi) {
         if (!rng.chance(am.yellowPerStarter)) continue;
         const i = byUid(uid);
         const total = players[i].yellows + 1;
-        setP(i, (p) => (total >= LEAGUE.yellowLimit ? { ...withAbsence(p, 'skors', 1, 'kuning'), yellows: 0 } : { ...p, yellows: total }));
+        setP(i, (p) => (total >= LEAGUE.yellowLimit ? { ...withAbsence(p, 'skors', 1, 'kuning', today), yellows: 0 } : { ...p, yellows: total }));
       }
     }
     // Absen antar-laga (semua klub): sakit, izin pribadi, cedera latihan — hanya yang sedang tersedia.
@@ -522,7 +532,7 @@ export function completeWeek(league, userGoals, oppGoals, userTactics = null, re
         out = ['cedera', injuryWeeks(sev, rng), `latihan-${sev}`];
       }
       if (!out) return p;
-      const q = withAbsence(p, out[0], out[1], out[2]);
+      const q = withAbsence(p, out[0], out[1], out[2], today);
       log(q, out[0], out[1], out[2]);
       return q;
     });
@@ -543,7 +553,7 @@ export function completeWeek(league, userGoals, oppGoals, userTactics = null, re
           : developMonth(q, rng, { starter: starters.has(p.uid), training: isUser ? league.training : DEFAULT_TRAINING });
       return q;
     });
-    return { ...c, players };
+    return { ...c, players: !league.career && nextDay !== null ? players.map((p) => refreshAbsence(p, nextDay)) : players };
   });
   const user = clubs.find((c) => c.id === league.userClubId);
   // Piala: hadiah & kabar untuk klub pengguna, juara ke sejarah.
@@ -592,13 +602,14 @@ export function completeWeek(league, userGoals, oppGoals, userTactics = null, re
 }
 
 // ---------------------------------------------------------------- statistik pemain (15 Nov)
-//   league.pstats[ajang][uid] = [main, gol, assist, jumlah rating × 10, idKlub]
+//   league.pstats[ajang][uid] = [main, gol, assist, jumlah rating × 10, idKlub, jumlah laga dinilai]
 //   ajang: 'liga1'/'liga2'/'liga3' atau kunci piala (nasional, ligaCup, elite, super, playoff)
 export const statKey = (round, fixture) => (round.comp === COMP.liga ? `liga${fixture.tier}` : round.comp);
 
 function addStat(table, uid, clubId, { goals = 0, assists = 0, rating }) {
-  const cur = table[uid] ?? [0, 0, 0, 0, clubId];
-  table[uid] = [cur[0] + 1, cur[1] + goals, cur[2] + assists, cur[3] + Math.round(rating * 10), clubId];
+  const cur = table[uid] ?? [0, 0, 0, 0, clubId, 0];
+  const rated = Number.isFinite(rating);
+  table[uid] = [cur[0] + 1, cur[1] + goals, cur[2] + assists, cur[3] + (rated ? Math.round(rating * 10) : 0), clubId, (cur[5] ?? cur[0]) + Number(rated)];
 }
 
 // Laga hitung cepat: pencetak gol dari pemain inti (bobot posisi × finishing), assist 70% (bobot
@@ -638,7 +649,7 @@ function recordRoundStats(league, round, fixtures, report, rng) {
     const key = statKey(round, f);
     const table = { ...(pstats[key] ?? {}) };
     const isUserFixture = f.home === league.userClubId || f.away === league.userClubId;
-    if (isUserFixture && report?.players?.length) {
+    if (isUserFixture && Array.isArray(report?.players)) {
       const opp = f.home === league.userClubId ? f.away : f.home;
       for (const x of report.players) addStat(table, x.uid, x.side === 'user' ? league.userClubId : opp, x);
     } else {
@@ -665,8 +676,8 @@ export function topPlayers(league, key, by = 'goals', { limit = 10, minApps = 1,
     }
   };
   const rows = Object.entries(table)
-    .map(([uid, [apps, goals, assists, rsum, clubId]]) => ({ uid, apps, goals, assists, rating: apps ? rsum / 10 / apps : 0, clubId, player: findPlayer(uid, clubId) }))
-    .filter((r) => r.player && r.apps >= minApps && (!role || (role === 'GK') === (r.player.role === 'GK')) && (maxAge === null || r.player.age <= maxAge));
+    .map(([uid, [apps, goals, assists, rsum, clubId, ratedApps = apps]]) => ({ uid, apps, ratedApps, goals, assists, rating: ratedApps ? rsum / 10 / ratedApps : null, clubId, player: findPlayer(uid, clubId) }))
+    .filter((r) => r.player && (by === 'rating' ? r.ratedApps : r.apps) >= minApps && (!role || (role === 'GK') === (r.player.role === 'GK')) && (maxAge === null || r.player.age <= maxAge));
   const val = (r) => (by === 'rating' ? r.rating : r[by]);
   return rows.sort((a, b) => val(b) - val(a) || b.goals - a.goals || b.rating - a.rating || a.uid.localeCompare(b.uid)).filter((r) => by === 'rating' || val(r) > 0).slice(0, limit);
 }
@@ -677,6 +688,7 @@ export function seasonLine(league, uid) {
   let goals = 0;
   let assists = 0;
   let rsum = 0;
+  let ratedApps = 0;
   for (const table of Object.values(league.pstats ?? {})) {
     const row = table[uid];
     if (!row) continue;
@@ -684,8 +696,9 @@ export function seasonLine(league, uid) {
     goals += row[1];
     assists += row[2];
     rsum += row[3];
+    ratedApps += row[5] ?? row[0];
   }
-  return { apps, goals, assists, rating: apps ? rsum / 10 / apps : null };
+  return { apps, goals, assists, rating: ratedApps ? rsum / 10 / ratedApps : null };
 }
 
 // Pembanding kecocokan per pemain (15 Nov): rata-rata stat pemain INTI di satu kasta per jenis posisi
@@ -910,6 +923,8 @@ function squadFieldErrors(p) {
   if (p.absence !== null) {
     if (!p.absence || !ABSENCE_TYPES.includes(p.absence.type)) e.push('jenis absen tidak dikenal');
     else if (!(Number.isInteger(p.absence.weeks) && p.absence.weeks >= 1)) e.push('lama absen tidak valid');
+    else if (p.absence.untilDay != null && !Number.isInteger(p.absence.untilDay)) e.push('tanggal absen tidak valid');
+    else if (p.absence.suspensionMatches != null && !(Number.isInteger(p.absence.suspensionMatches) && p.absence.suspensionMatches >= 1)) e.push('skors tumpang tindih tidak valid');
   }
   if (!(Number.isInteger(p.yellows) && p.yellows >= 0 && p.yellows < LEAGUE.yellowLimit)) e.push('akumulasi kuning tidak valid');
   if (!(Number.isInteger(p.age) && p.age >= 14 && p.age <= 40)) e.push('umur tidak valid');
@@ -922,17 +937,40 @@ function squadFieldErrors(p) {
   return e;
 }
 
-// Absen yang lebih lama menang (skorsing 1 laga tidak memperpendek cedera 4 pekan).
-export function withAbsence(p, type, weeks, detail = null) {
+// Cedera, sakit dan izin dihitung dengan tanggal kalender. Skors adalah jumlah pertandingan
+// yang benar-benar dilewati klub, bukan jumlah putaran kalender. Keduanya bisa bertumpuk.
+export function withAbsence(p, type, weeks, detail = null, day = null) {
   if (!ABSENCE_TYPES.includes(type)) throw new RangeError(`withAbsence: jenis tidak dikenal ${type}`);
   if (!(Number.isInteger(weeks) && weeks >= 1)) throw new RangeError(`withAbsence: lama tidak valid ${weeks}`);
-  if (p.absence && p.absence.weeks >= weeks) return p;
-  return { ...p, absence: { type, weeks, detail } };
+  const prev = Number.isFinite(day) ? refreshAbsence(p, day) : p;
+  const old = prev.absence;
+  const suspended = old?.type === 'skors' ? old.weeks : old?.suspensionMatches ?? 0;
+  if (type === 'skors') {
+    if (old && old.type !== 'skors') return { ...prev, absence: { ...old, suspensionMatches: suspended + weeks, suspensionDetail: detail } };
+    return { ...prev, absence: { type, weeks: suspended + weeks, detail } };
+  }
+  const untilDay = Number.isFinite(day) ? day + weeks * ABSENCE_WEEK_MS : null;
+  if (old && old.type !== 'skors' && (untilDay !== null && old.untilDay != null ? old.untilDay >= untilDay : old.weeks >= weeks)) return prev;
+  return { ...prev, absence: { type, weeks, detail,
+    ...(untilDay !== null ? { untilDay } : {}),
+    ...(suspended ? { suspensionMatches: suspended, suspensionDetail: old.type === 'skors' ? old.detail : old.suspensionDetail } : {}) } };
 }
 
-function tickAbsence(p) {
-  if (!p.absence) return p;
-  return p.absence.weeks <= 1 ? { ...p, absence: null } : { ...p, absence: { ...p.absence, weeks: p.absence.weeks - 1 } };
+export function refreshAbsence(p, day, played = false) {
+  const a = p.absence;
+  if (!a) return p;
+  if (a.type === 'skors') {
+    if (!played) return p;
+    return { ...p, absence: a.weeks > 1 ? { ...a, weeks: a.weeks - 1 } : null };
+  }
+  const untilDay = a.untilDay ?? day + a.weeks * ABSENCE_WEEK_MS;
+  const weeks = Math.ceil((untilDay - day) / ABSENCE_WEEK_MS);
+  const suspensionMatches = Math.max(0, (a.suspensionMatches ?? 0) - Number(played));
+  if (weeks <= 0) return { ...p, absence: suspensionMatches ? { type: 'skors', weeks: suspensionMatches, detail: a.suspensionDetail ?? null } : null };
+  const absence = { ...a, untilDay, weeks };
+  if (suspensionMatches) absence.suspensionMatches = suspensionMatches;
+  else { delete absence.suspensionMatches; delete absence.suspensionDetail; }
+  return { ...p, absence };
 }
 
 // Lama absen cedera menurut tingkat (sama dengan cedera saat laga di engine).
@@ -955,7 +993,9 @@ export function effectiveLineup(club, formation = null, { rotate = false } = {})
   const changes = [];
   for (const s of slots) {
     const cur = byUid.get(lineup[s.number]);
-    if (cur && isAvailable(cur)) continue;
+    const freeKeeper = s.role === 'GK' && cur?.role !== 'GK' && club.players.some((p) => p.role === 'GK' && isAvailable(p) && !used.has(p.uid));
+    if (cur && isAvailable(cur) && !freeKeeper) continue;
+    if (cur && isAvailable(cur)) used.delete(cur.uid);
     const free = club.players.filter((p) => isAvailable(p) && !used.has(p.uid));
     const want = roleGroup(s.role);
     const pool = s.role === 'GK' ? free.filter((p) => p.role === 'GK') : free.filter((p) => p.role !== 'GK');
@@ -1047,7 +1087,7 @@ function matchReportErrors(league, report) {
   for (const y of report.yellows ?? []) if (!uids.has(y.uid) || !(Number.isInteger(y.n) && y.n >= 1 && y.n <= 2)) e.push(`kuning ${y.uid}`);
   for (const x of report.players ?? []) {
     if (x.side === 'user' && !uids.has(x.uid)) e.push(`statistik ${x.uid}`);
-    if (!(x.rating >= 1 && x.rating <= 10) || !(Number.isInteger(x.goals) && x.goals >= 0) || !(Number.isInteger(x.assists) && x.assists >= 0)) e.push(`statistik ${x.uid} tidak valid`);
+    if (!(x.rating === null || (x.rating >= 1 && x.rating <= 10)) || !(Number.isInteger(x.goals) && x.goals >= 0) || !(Number.isInteger(x.assists) && x.assists >= 0)) e.push(`statistik ${x.uid} tidak valid`);
   }
   return e;
 }
@@ -1061,7 +1101,7 @@ export function matchReportFromState(state, simTeamId = 'home') {
   const seen = new Set();
   const report = { injuries: [], yellows: [], reds: [], players: [] };
   // Rating & gol/assist semua pemain (kedua tim); uid tanpa awalan 'home-'/'away-'.
-  for (const [id, r] of Object.entries(matchRatings(state))) {
+  for (const [id, r] of Object.entries(matchPlayerReports(state))) {
     const side = String(id).startsWith(prefix) ? 'user' : 'opp';
     const u = String(id).replace(/^(home|away)-/, '');
     report.players.push({ uid: u, side, rating: r.rating, goals: r.goals, assists: r.assists, minutes: r.minutes, energy: r.energy });
@@ -1143,7 +1183,7 @@ export function newSeason(league) {
   const nasionalWinner = koWinner(league.calendar.find((r) => r.comp === COMP.nasional && r.stage === 'F').fixtures[0]);
   const champ = tables[1][0].id;
   const superPair = [champ, nasionalWinner === champ || !league.clubs.some((c) => c.id === nasionalWinner) ? tables[1][1].id : nasionalWinner];
-  // Pergantian musim (14 Nov): kuning & skorsing dihapus, cedera tetap. Kontrak berkurang satu musim:
+  // Pergantian musim: kuning dihapus, skors tersisa dibawa dan cedera berakhir menurut tanggal. Kontrak berkurang satu musim:
   // pemain pengguna yang kontraknya habis PERGI; klub AI memperpanjang otomatis.
   const news = [];
   let market = league.market;
@@ -1151,7 +1191,11 @@ export function newSeason(league) {
     const isUser = c.id === league.userClubId;
     // Umur +1, kondisi pulih penuh; yang tua bisa pensiun (pemain pengguna: masuk kabar).
     let players = c.players
-      .map((p) => ({ ...p, age: p.age + 1, fit: 100, yellows: 0, absence: p.absence?.type === 'skors' ? null : p.absence }))
+      .map((p) => {
+        const a = refreshAbsence(refreshAbsence(p, roundDate(league.season, league.calendar.length - 1)),
+          roundDate(league.season + 1, 0) - (league.career ? 5 * 86400000 : 0));
+        return { ...a, age: p.age + 1, fit: 100, yellows: 0 };
+      })
       .filter((p) => {
         if (!rng.chance(retireChance(p.age))) return true;
         if (isUser) news.push({ week: 0, season: league.season + 1, uid: p.uid, name: p.fullName, type: 'pensiun', weeks: p.age, detail: null });
@@ -1319,7 +1363,10 @@ export function buildMatchTeams(league, fixture = userFixture(league)) {
     const players = slots.map((s) => {
       const p = byUid.get(lineup[s.number]);
       if (!p) throw new Error(`buildMatchTeams: posisi ${s.number} ${club.id} kosong`);
-      return { id: `${simId}-${p.uid}`, number: s.number, role: s.role, fullName: p.fullName, shortName: unique(p), stats: p.stats };
+      const stats = s.role === 'GK' && p.role !== 'GK'
+        ? { ...p.stats, ...Object.fromEntries(GOALKEEPER_STATS.map((key) => [key, SENDOFF.emergencyKeeperStat])) }
+        : p.stats;
+      return { id: `${simId}-${p.uid}`, number: s.number, role: s.role, fullName: p.fullName, shortName: unique(p), stats };
     });
     const bench = matchBench(club, lineup).map((p, i) => ({ id: `${simId}-${p.uid}`, number: 12 + i, role: p.role, fullName: p.fullName, shortName: unique(p), stats: p.stats }));
     return { id: simId, name: club.name, colors: club.colors, formation, philosophy, players, bench };
