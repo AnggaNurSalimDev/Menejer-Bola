@@ -1,0 +1,902 @@
+{
+  "injury": {
+    "N": 20000,
+    "meanWeeks": 2.88455,
+    "hist": {
+      "1": 6031,
+      "2": 6000,
+      "3": 2090,
+      "4": 1894,
+      "5": 1983,
+      "6": 411,
+      "7": 410,
+      "8": 434,
+      "9": 379,
+      "10": 368
+    },
+    "severityCounts": {
+      "ringan": 12031,
+      "sedang": 5967,
+      "berat": 2002
+    },
+    "calendarDaysByWeeks": {
+      "1": {
+        "min": 3,
+        "max": 7,
+        "mean": 4.573770491803279
+      },
+      "2": {
+        "min": 6,
+        "max": 14,
+        "mean": 9.15
+      },
+      "3": {
+        "min": 10,
+        "max": 21,
+        "mean": 13.694915254237289
+      },
+      "4": {
+        "min": 13,
+        "max": 25,
+        "mean": 18.224137931034484
+      },
+      "5": {
+        "min": 17,
+        "max": 28,
+        "mean": 22.719298245614034
+      },
+      "6": {
+        "min": 21,
+        "max": 35,
+        "mean": 27.178571428571427
+      },
+      "7": {
+        "min": 27,
+        "max": 42,
+        "mean": 31.69090909090909
+      },
+      "8": {
+        "min": 31,
+        "max": 49,
+        "mean": 36.166666666666664
+      },
+      "9": {
+        "min": 35,
+        "max": 53,
+        "mean": 40.62264150943396
+      },
+      "10": {
+        "min": 38,
+        "max": 56,
+        "mean": 45.03846153846154
+      }
+    },
+    "absentProbe": [
+      {
+        "weeks": 1,
+        "batches": [
+          0
+        ],
+        "calendarDays": 6,
+        "available": true
+      },
+      {
+        "weeks": 2,
+        "batches": [
+          1,
+          0
+        ],
+        "calendarDays": 13,
+        "available": true
+      },
+      {
+        "weeks": 3,
+        "batches": [
+          2,
+          1,
+          0
+        ],
+        "calendarDays": 16,
+        "available": true
+      },
+      {
+        "weeks": 5,
+        "batches": [
+          4,
+          3,
+          2,
+          1,
+          0
+        ],
+        "calendarDays": 24,
+        "available": true
+      },
+      {
+        "weeks": 6,
+        "batches": [
+          5,
+          4,
+          3,
+          2,
+          1,
+          0
+        ],
+        "calendarDays": 27,
+        "available": true
+      },
+      {
+        "weeks": 10,
+        "batches": [
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1,
+          0
+        ],
+        "calendarDays": 45,
+        "available": true
+      }
+    ],
+    "relativeHazardAtEnergy": [
+      {
+        "energy": 1,
+        "chance": 0.000002
+      },
+      {
+        "energy": 0.8,
+        "chance": 0.0000025999999999999997
+      },
+      {
+        "energy": 0.5,
+        "chance": 0.0000035
+      },
+      {
+        "energy": 0.2,
+        "chance": 0.0000044
+      }
+    ]
+  },
+  "sched": {
+    "start": "2026-08-02",
+    "end": "2027-05-08",
+    "spanDays": 279,
+    "rounds": 62
+  },
+  "growth": [
+    {
+      "age": 18,
+      "intensity": "ringan",
+      "starter": true,
+      "mean": 0.8456000000000006
+    },
+    {
+      "age": 18,
+      "intensity": "ringan",
+      "starter": false,
+      "mean": 0.5472000000000001
+    },
+    {
+      "age": 18,
+      "intensity": "normal",
+      "starter": true,
+      "mean": 1.0245333333333335
+    },
+    {
+      "age": 18,
+      "intensity": "normal",
+      "starter": false,
+      "mean": 0.6634666666666668
+    },
+    {
+      "age": 18,
+      "intensity": "berat",
+      "starter": true,
+      "mean": 1.2285333333333317
+    },
+    {
+      "age": 18,
+      "intensity": "berat",
+      "starter": false,
+      "mean": 0.8029333333333343
+    },
+    {
+      "age": 21,
+      "intensity": "ringan",
+      "starter": true,
+      "mean": 0.7232000000000004
+    },
+    {
+      "age": 21,
+      "intensity": "ringan",
+      "starter": false,
+      "mean": 0.4706666666666666
+    },
+    {
+      "age": 21,
+      "intensity": "normal",
+      "starter": true,
+      "mean": 0.8749333333333337
+    },
+    {
+      "age": 21,
+      "intensity": "normal",
+      "starter": false,
+      "mean": 0.5653333333333334
+    },
+    {
+      "age": 21,
+      "intensity": "berat",
+      "starter": true,
+      "mean": 1.0623999999999998
+    },
+    {
+      "age": 21,
+      "intensity": "berat",
+      "starter": false,
+      "mean": 0.6904000000000002
+    },
+    {
+      "age": 24,
+      "intensity": "ringan",
+      "starter": true,
+      "mean": 0.4706666666666666
+    },
+    {
+      "age": 24,
+      "intensity": "ringan",
+      "starter": false,
+      "mean": 0.29653333333333354
+    },
+    {
+      "age": 24,
+      "intensity": "normal",
+      "starter": true,
+      "mean": 0.5653333333333334
+    },
+    {
+      "age": 24,
+      "intensity": "normal",
+      "starter": false,
+      "mean": 0.36666666666666664
+    },
+    {
+      "age": 24,
+      "intensity": "berat",
+      "starter": true,
+      "mean": 0.6904000000000002
+    },
+    {
+      "age": 24,
+      "intensity": "berat",
+      "starter": false,
+      "mean": 0.4445333333333333
+    },
+    {
+      "age": 27,
+      "intensity": "ringan",
+      "starter": true,
+      "mean": 0.2122666666666666
+    },
+    {
+      "age": 27,
+      "intensity": "ringan",
+      "starter": false,
+      "mean": 0.13546666666666635
+    },
+    {
+      "age": 27,
+      "intensity": "normal",
+      "starter": true,
+      "mean": 0.2602666666666667
+    },
+    {
+      "age": 27,
+      "intensity": "normal",
+      "starter": false,
+      "mean": 0.16586666666666655
+    },
+    {
+      "age": 27,
+      "intensity": "berat",
+      "starter": true,
+      "mean": 0.31866666666666676
+    },
+    {
+      "age": 27,
+      "intensity": "berat",
+      "starter": false,
+      "mean": 0.20159999999999986
+    },
+    {
+      "age": 30,
+      "intensity": "ringan",
+      "starter": true,
+      "mean": -0.1114666666666663
+    },
+    {
+      "age": 30,
+      "intensity": "ringan",
+      "starter": false,
+      "mean": -0.1114666666666663
+    },
+    {
+      "age": 30,
+      "intensity": "normal",
+      "starter": true,
+      "mean": -0.1114666666666663
+    },
+    {
+      "age": 30,
+      "intensity": "normal",
+      "starter": false,
+      "mean": -0.1114666666666663
+    },
+    {
+      "age": 30,
+      "intensity": "berat",
+      "starter": true,
+      "mean": -0.1114666666666663
+    },
+    {
+      "age": 30,
+      "intensity": "berat",
+      "starter": false,
+      "mean": -0.1114666666666663
+    },
+    {
+      "age": 33,
+      "intensity": "ringan",
+      "starter": true,
+      "mean": -0.43679999999999986
+    },
+    {
+      "age": 33,
+      "intensity": "ringan",
+      "starter": false,
+      "mean": -0.43679999999999986
+    },
+    {
+      "age": 33,
+      "intensity": "normal",
+      "starter": true,
+      "mean": -0.43679999999999986
+    },
+    {
+      "age": 33,
+      "intensity": "normal",
+      "starter": false,
+      "mean": -0.43679999999999986
+    },
+    {
+      "age": 33,
+      "intensity": "berat",
+      "starter": true,
+      "mean": -0.43679999999999986
+    },
+    {
+      "age": 33,
+      "intensity": "berat",
+      "starter": false,
+      "mean": -0.43679999999999986
+    },
+    {
+      "age": 36,
+      "intensity": "ringan",
+      "starter": true,
+      "mean": -0.7818666666666669
+    },
+    {
+      "age": 36,
+      "intensity": "ringan",
+      "starter": false,
+      "mean": -0.7818666666666669
+    },
+    {
+      "age": 36,
+      "intensity": "normal",
+      "starter": true,
+      "mean": -0.7818666666666669
+    },
+    {
+      "age": 36,
+      "intensity": "normal",
+      "starter": false,
+      "mean": -0.7818666666666669
+    },
+    {
+      "age": 36,
+      "intensity": "berat",
+      "starter": true,
+      "mean": -0.7818666666666669
+    },
+    {
+      "age": 36,
+      "intensity": "berat",
+      "starter": false,
+      "mean": -0.7818666666666669
+    }
+  ],
+  "retire": [
+    {
+      "age": 30,
+      "chance": 0
+    },
+    {
+      "age": 33,
+      "chance": 0
+    },
+    {
+      "age": 34,
+      "chance": 0.3
+    },
+    {
+      "age": 35,
+      "chance": 0.5
+    },
+    {
+      "age": 36,
+      "chance": 0.7
+    },
+    {
+      "age": 37,
+      "chance": 1
+    },
+    {
+      "age": 38,
+      "chance": 1
+    }
+  ],
+  "recovery": [
+    {
+      "load": 0,
+      "start": 65,
+      "post": 30.5,
+      "afterRestDays": [
+        50.5,
+        65.5,
+        80.5,
+        95.5,
+        100,
+        100,
+        100
+      ]
+    },
+    {
+      "load": 0,
+      "start": 100,
+      "post": 63.5,
+      "afterRestDays": [
+        83.5,
+        98.5,
+        100,
+        100,
+        100,
+        100,
+        100
+      ]
+    },
+    {
+      "load": 60,
+      "start": 65,
+      "post": 30.5,
+      "afterRestDays": [
+        50.5,
+        65.5,
+        70.5,
+        85.5,
+        90.5,
+        95.5,
+        100
+      ]
+    },
+    {
+      "load": 60,
+      "start": 100,
+      "post": 63.5,
+      "afterRestDays": [
+        83.5,
+        98.5,
+        100,
+        100,
+        100,
+        100,
+        100
+      ]
+    },
+    {
+      "load": 100,
+      "start": 65,
+      "post": 30.5,
+      "afterRestDays": [
+        50.5,
+        55.5,
+        60.5,
+        65.5,
+        70.5,
+        75.5,
+        80.5
+      ]
+    },
+    {
+      "load": 100,
+      "start": 100,
+      "post": 63.5,
+      "afterRestDays": [
+        83.5,
+        88.5,
+        93.5,
+        98.5,
+        100,
+        100,
+        100
+      ]
+    }
+  ],
+  "market": [
+    {
+      "value": 6,
+      "buyCost": 6,
+      "sale": 4,
+      "net": -2,
+      "age": 24,
+      "contract": 2,
+      "errors": []
+    },
+    {
+      "value": 33,
+      "buyCost": 33,
+      "sale": 23,
+      "net": -10,
+      "age": 19,
+      "contract": 2,
+      "errors": []
+    },
+    {
+      "value": 3,
+      "buyCost": 3,
+      "sale": 2,
+      "net": -1,
+      "age": 24,
+      "contract": 2,
+      "errors": []
+    },
+    {
+      "value": 3,
+      "buyCost": 3,
+      "sale": 2,
+      "net": -1,
+      "age": 26,
+      "contract": 2,
+      "errors": []
+    },
+    {
+      "value": 17,
+      "buyCost": 17,
+      "sale": 12,
+      "net": -5,
+      "age": 24,
+      "contract": 2,
+      "errors": []
+    },
+    {
+      "value": 25,
+      "buyCost": 25,
+      "sale": 18,
+      "net": -7,
+      "age": 26,
+      "contract": 2,
+      "errors": []
+    },
+    {
+      "value": 23,
+      "buyCost": 23,
+      "sale": 16,
+      "net": -7,
+      "age": 29,
+      "contract": 2,
+      "errors": []
+    },
+    {
+      "value": 14,
+      "buyCost": 14,
+      "sale": 10,
+      "net": -4,
+      "age": 26,
+      "contract": 2,
+      "errors": []
+    },
+    {
+      "value": 23,
+      "buyCost": 23,
+      "sale": 16,
+      "net": -7,
+      "age": 23,
+      "contract": 2,
+      "errors": []
+    },
+    {
+      "value": 17,
+      "buyCost": 17,
+      "sale": 12,
+      "net": -5,
+      "age": 26,
+      "contract": 2,
+      "errors": []
+    },
+    {
+      "value": 17,
+      "buyCost": 17,
+      "sale": 12,
+      "net": -5,
+      "age": 31,
+      "contract": 2,
+      "errors": []
+    },
+    {
+      "value": 3,
+      "buyCost": 3,
+      "sale": 2,
+      "net": -1,
+      "age": 26,
+      "contract": 2,
+      "errors": []
+    }
+  ],
+  "renew": [
+    {
+      "age": 26,
+      "prior": 2,
+      "new": 3,
+      "wageBefore": 0.4,
+      "wageAfter": 0.4
+    },
+    {
+      "age": 28,
+      "prior": 2,
+      "new": 3,
+      "wageBefore": 0.5,
+      "wageAfter": 0.6
+    },
+    {
+      "age": 26,
+      "prior": 2,
+      "new": 3,
+      "wageBefore": 0.4,
+      "wageAfter": 0.4
+    },
+    {
+      "age": 23,
+      "prior": 1,
+      "new": 3,
+      "wageBefore": 0.4,
+      "wageAfter": 0.6
+    },
+    {
+      "age": 26,
+      "prior": 2,
+      "new": 3,
+      "wageBefore": 0.3,
+      "wageAfter": 0.3
+    },
+    {
+      "age": 24,
+      "prior": 1,
+      "new": 3,
+      "wageBefore": 0.3,
+      "wageAfter": 0.3
+    },
+    {
+      "age": 26,
+      "prior": 2,
+      "new": 3,
+      "wageBefore": 0.4,
+      "wageAfter": 0.4
+    },
+    {
+      "age": 29,
+      "prior": 1,
+      "new": 3,
+      "wageBefore": 0.3,
+      "wageAfter": 0.3
+    },
+    {
+      "age": 23,
+      "prior": 2,
+      "new": 3,
+      "wageBefore": 0.3,
+      "wageAfter": 0.6
+    }
+  ],
+  "shortAppearance": {
+    "minutes": 4.5,
+    "goalEvents": 1,
+    "goalInRatings": 0,
+    "playerRated": false
+  },
+  "forcedSendOff": {
+    "before": "first",
+    "stateErrors": [
+      "tim home: hanya 6 pemain"
+    ],
+    "after": "first"
+  },
+  "missingGK": {
+    "selectedRole": "DM",
+    "error": "Error: State pertandingan tidak valid:\n- home-persada-15: stat \"refleks\" tidak ada atau bukan bilangan bulat\n- home-persada-15: stat \"penempatan\" tidak ada atau bukan bilangan bulat\n- home-persada-15: stat \"tangkapan\" tidak ada atau bukan bilangan bulat"
+  },
+  "psych": [
+    {
+      "energy": 1,
+      "confidence": 0.2,
+      "pressured": false,
+      "physical": 1,
+      "blunder": 1.2
+    },
+    {
+      "energy": 1,
+      "confidence": 0.2,
+      "pressured": true,
+      "physical": 1,
+      "blunder": 1.2947368421052632
+    },
+    {
+      "energy": 1,
+      "confidence": 0.6,
+      "pressured": false,
+      "physical": 1,
+      "blunder": 1.1
+    },
+    {
+      "energy": 1,
+      "confidence": 0.6,
+      "pressured": true,
+      "physical": 1,
+      "blunder": 1.194736842105263
+    },
+    {
+      "energy": 1,
+      "confidence": 1,
+      "pressured": false,
+      "physical": 1,
+      "blunder": 0.85
+    },
+    {
+      "energy": 1,
+      "confidence": 1,
+      "pressured": true,
+      "physical": 1,
+      "blunder": 0.9305263157894738
+    },
+    {
+      "energy": 0.8,
+      "confidence": 0.2,
+      "pressured": false,
+      "physical": 1,
+      "blunder": 1.2
+    },
+    {
+      "energy": 0.8,
+      "confidence": 0.2,
+      "pressured": true,
+      "physical": 1,
+      "blunder": 1.2947368421052632
+    },
+    {
+      "energy": 0.8,
+      "confidence": 0.6,
+      "pressured": false,
+      "physical": 1,
+      "blunder": 1.1
+    },
+    {
+      "energy": 0.8,
+      "confidence": 0.6,
+      "pressured": true,
+      "physical": 1,
+      "blunder": 1.194736842105263
+    },
+    {
+      "energy": 0.8,
+      "confidence": 1,
+      "pressured": false,
+      "physical": 1,
+      "blunder": 0.85
+    },
+    {
+      "energy": 0.8,
+      "confidence": 1,
+      "pressured": true,
+      "physical": 1,
+      "blunder": 0.9305263157894738
+    },
+    {
+      "energy": 0.5,
+      "confidence": 0.2,
+      "pressured": false,
+      "physical": 0.925,
+      "blunder": 1.3
+    },
+    {
+      "energy": 0.5,
+      "confidence": 0.2,
+      "pressured": true,
+      "physical": 0.925,
+      "blunder": 1.3
+    },
+    {
+      "energy": 0.5,
+      "confidence": 0.6,
+      "pressured": false,
+      "physical": 0.925,
+      "blunder": 1.25
+    },
+    {
+      "energy": 0.5,
+      "confidence": 0.6,
+      "pressured": true,
+      "physical": 0.925,
+      "blunder": 1.3
+    },
+    {
+      "energy": 0.5,
+      "confidence": 1,
+      "pressured": false,
+      "physical": 0.925,
+      "blunder": 0.9774999999999999
+    },
+    {
+      "energy": 0.5,
+      "confidence": 1,
+      "pressured": true,
+      "physical": 0.925,
+      "blunder": 1.0580263157894736
+    },
+    {
+      "energy": 0.2,
+      "confidence": 0.2,
+      "pressured": false,
+      "physical": 0.85,
+      "blunder": 1.3
+    },
+    {
+      "energy": 0.2,
+      "confidence": 0.2,
+      "pressured": true,
+      "physical": 0.85,
+      "blunder": 1.3
+    },
+    {
+      "energy": 0.2,
+      "confidence": 0.6,
+      "pressured": false,
+      "physical": 0.85,
+      "blunder": 1.3
+    },
+    {
+      "energy": 0.2,
+      "confidence": 0.6,
+      "pressured": true,
+      "physical": 0.85,
+      "blunder": 1.3
+    },
+    {
+      "energy": 0.2,
+      "confidence": 1,
+      "pressured": false,
+      "physical": 0.85,
+      "blunder": 1.105
+    },
+    {
+      "energy": 0.2,
+      "confidence": 1,
+      "pressured": true,
+      "physical": 0.85,
+      "blunder": 1.105
+    }
+  ]
+}
