@@ -31,7 +31,6 @@ export const DEV = Object.freeze({
   youthAge: Object.freeze([16, 18]),
   // Kondisi (fit): turun setelah main, pulih per hari.
   recoverPerDay: Object.freeze({ ringan: 13, normal: 11, berat: 9 }),
-  aiMatchCost: Object.freeze([28, 40]),
   tiredBelow: 75, // peringatan & tombol "istirahatkan"
   aiRestBelow: 70, // klub AI merotasi pemain di bawah ini bila ada pengganti segar
   freshFrom: 85,
@@ -50,7 +49,6 @@ export const loadOfIntensity = (i) => ({ ringan: 35, normal: 60, berat: 85 })[i]
 // dibagi: 30% bulanan (pengalaman laga) + 70% dari hari latihan (±12,7 hari latihan/bulan pada 60%, diukur).
 export const DAILY = Object.freeze({ recoverRest: 15, recoverTraining: 5, recoverPostMatch: 20, monthlyShare: 0.3, perTrainingDay: 0.7 / 12.7 });
 const INTENSITY_GROWTH = { ringan: 0.8, normal: 1, berat: 1.25 };
-export const INTENSITY_INJURY = Object.freeze({ ringan: 0.7, normal: 1, berat: 1.4 });
 const FOCUS_STATS = {
   seimbang: [],
   serang: ['finishing', 'dribbling', 'visi', 'keputusan', 'kontrol'],

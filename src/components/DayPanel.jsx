@@ -34,7 +34,7 @@ export function diaryText(league, e) {
     case 'sakit':
     case 'izin':
     case 'cedera':
-      return `${e.type === 'cedera' ? '🤕' : e.type === 'sakit' ? '🤒' : '✋'} ${e.name}: ${absenceText({ type: e.type, weeks: e.weeks, detail: e.detail })}`;
+      return `${e.type === 'cedera' ? '🤕' : e.type === 'sakit' ? '🤒' : '✋'} ${e.name}: ${absenceText({ type: e.type, weeks: e.weeks, detail: e.detail, days: e.days })}`;
     case 'hasil':
       return `${e.gf > e.ga ? '✅' : e.gf < e.ga ? '❌' : '➖'} ${t('{c}: {gf}–{ga} vs {o}', { c: compLabel(e.comp), gf: e.gf, ga: e.ga, o: club(e.opp) })}`;
     case 'sesiTaktik':

@@ -1,0 +1,313 @@
+{
+  "baseCommit": "094c305eb8b68b7e62dc08d6c9173b841a0fc880",
+  "benchmark": {
+    "matchIncidencePer1000h": 23.8,
+    "trainingIncidencePer1000h": 3.4,
+    "matchMeanDays": 21,
+    "trainingMeanDays": 18,
+    "source": "https://bjsm.bmj.com/content/55/19/1084"
+  },
+  "before": {
+    "samples": 200000,
+    "matchPlayer1000h": 11.886666666666665,
+    "matchExpected22": 0.3950286141650383,
+    "training1000h": 1.4166666666666667,
+    "aiMatch1000h": 12.113939393939393,
+    "meanDays": 20.306685,
+    "shortPct": 29.9505,
+    "severePct": 20.051,
+    "maxDays": 70,
+    "fitness": {
+      "threeDaysTraining": [
+        100,
+        84,
+        68,
+        52,
+        46,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45,
+        45
+      ],
+      "threeDaysRest": [
+        100,
+        94,
+        88,
+        82,
+        76,
+        70,
+        64,
+        61,
+        59,
+        59,
+        59,
+        59
+      ],
+      "sevenDaysTraining": [
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100
+      ]
+    }
+  },
+  "after": {
+    "samples": 200000,
+    "onFieldPer1000h": 12.076666666666666,
+    "fullMatchPer1000h": 24.05333333333333,
+    "quickMatchPer1000h": 23.316666666666666,
+    "trainingPer1000h": 3.47,
+    "matchDuration": {
+      "meanDays": 20.42874,
+      "shortPct": 48.137,
+      "severePct": 17.8765,
+      "maxDays": 252
+    },
+    "trainingDuration": {
+      "meanDays": 17.46999,
+      "shortPct": 52.018,
+      "severePct": 12.964,
+      "maxDays": 252
+    },
+    "fitness": {
+      "threeDaysTraining": [
+        100,
+        97,
+        95,
+        93,
+        92,
+        91,
+        91,
+        91,
+        91,
+        91,
+        91,
+        91
+      ],
+      "threeDaysRest": [
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100
+      ],
+      "sevenDaysTraining": [
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100
+      ],
+      "twoDaysTraining": [
+        100,
+        92,
+        86,
+        82,
+        79,
+        77,
+        75,
+        74,
+        73,
+        73,
+        73,
+        73
+      ]
+    }
+  },
+  "fullMatchesBefore": {
+    "matches": [
+      {
+        "seed": 0,
+        "injuries": 1,
+        "exposure": 32.73333333333333,
+        "endEnergy": 0.32463344395256516,
+        "carriedFit": 59.666666666666664,
+        "full": 9
+      },
+      {
+        "seed": 1,
+        "injuries": 0,
+        "exposure": 33,
+        "endEnergy": 0.3693721250385976,
+        "carriedFit": 62.1,
+        "full": 10
+      },
+      {
+        "seed": 2,
+        "injuries": 0,
+        "exposure": 33.00000000000001,
+        "endEnergy": 0.3179677781221414,
+        "carriedFit": 59,
+        "full": 10
+      },
+      {
+        "seed": 3,
+        "injuries": 0,
+        "exposure": 32.11666666666667,
+        "endEnergy": 0.28354187499378336,
+        "carriedFit": 57.125,
+        "full": 8
+      },
+      {
+        "seed": 4,
+        "injuries": 0,
+        "exposure": 33,
+        "endEnergy": 0.41437905941303493,
+        "carriedFit": 64.9,
+        "full": 10
+      },
+      {
+        "seed": 5,
+        "injuries": 0,
+        "exposure": 33.00000000000001,
+        "endEnergy": 0.40394855814797814,
+        "carriedFit": 64.3,
+        "full": 10
+      },
+      {
+        "seed": 6,
+        "injuries": 0,
+        "exposure": 32.99999999999999,
+        "endEnergy": 0.32052679563255226,
+        "carriedFit": 59.2,
+        "full": 10
+      },
+      {
+        "seed": 7,
+        "injuries": 1,
+        "exposure": 32.81666666666667,
+        "endEnergy": 0.35092812202990753,
+        "carriedFit": 61,
+        "full": 10
+      }
+    ],
+    "totalInjuries": 2,
+    "totalExposure": 262.6666666666667,
+    "energy": 0.3501462386930581,
+    "carriedFit": 61.02597402597402
+  },
+  "fullMatchesAfter": {
+    "matches": [
+      {
+        "seed": 0,
+        "injuries": 1,
+        "exposure": 32.73333333333333,
+        "endEnergy": 0.32463344395256516,
+        "carriedFit": 72.44444444444444,
+        "full": 9
+      },
+      {
+        "seed": 1,
+        "injuries": 0,
+        "exposure": 33,
+        "endEnergy": 0.3693721250385976,
+        "carriedFit": 73.6,
+        "full": 10
+      },
+      {
+        "seed": 2,
+        "injuries": 0,
+        "exposure": 33.00000000000001,
+        "endEnergy": 0.3179677781221414,
+        "carriedFit": 72.4,
+        "full": 10
+      },
+      {
+        "seed": 3,
+        "injuries": 0,
+        "exposure": 32.11666666666667,
+        "endEnergy": 0.28354187499378336,
+        "carriedFit": 73,
+        "full": 8
+      },
+      {
+        "seed": 4,
+        "injuries": 0,
+        "exposure": 33,
+        "endEnergy": 0.41437905941303493,
+        "carriedFit": 74.6,
+        "full": 10
+      },
+      {
+        "seed": 5,
+        "injuries": 0,
+        "exposure": 33.00000000000001,
+        "endEnergy": 0.40394855814797814,
+        "carriedFit": 73.5,
+        "full": 10
+      },
+      {
+        "seed": 6,
+        "injuries": 0,
+        "exposure": 32.99999999999999,
+        "endEnergy": 0.32052679563255226,
+        "carriedFit": 73.4,
+        "full": 10
+      },
+      {
+        "seed": 7,
+        "injuries": 1,
+        "exposure": 32.81666666666667,
+        "endEnergy": 0.35092812202990753,
+        "carriedFit": 73.2,
+        "full": 10
+      }
+    ],
+    "totalInjuries": 2,
+    "totalExposure": 262.6666666666667,
+    "energy": 0.3501462386930581,
+    "carriedFit": 73.28571428571429
+  },
+  "leagueBefore": {
+    "numSeasons": 10,
+    "clubMatches": 26480,
+    "unavailablePct": 5.340088956025512,
+    "injuredPct": 3.527609936220208,
+    "shortages": 0,
+    "minAvailable": 12,
+    "invalid": 0
+  },
+  "leagueAfter": {
+    "numSeasons": 10,
+    "clubMatches": 26480,
+    "unavailablePct": 9.51271577393434,
+    "injuredPct": 7.780862592474543,
+    "shortages": 0,
+    "minAvailable": 11,
+    "invalid": 0
+  },
+  "leagueBeforeCover": {
+    "numSeasons": 10,
+    "clubMatches": 26480,
+    "unavailablePct": 9.367237327962403,
+    "injuredPct": 7.632385028533065,
+    "shortages": 12,
+    "minAvailable": 10,
+    "invalid": 12
+  }
+}

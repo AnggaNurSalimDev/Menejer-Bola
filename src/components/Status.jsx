@@ -24,14 +24,14 @@ export function absenceLabel(type) {
 export function absenceText(absence) {
   if (!absence) return '';
   const detail = absence.detail && DETAIL_LABEL[absence.detail] ? ` (${t(DETAIL_LABEL[absence.detail])})` : '';
-  return `${absenceLabel(absence.type)}${detail} · ${(absence.type === 'skors' ? t('{n} laga', { n: absence.weeks }) : t('{n} pekan', { n: absence.weeks }))}`;
+  return `${absenceLabel(absence.type)}${detail} · ${(absence.type === 'skors' ? t('{n} laga', { n: absence.weeks }) : absence.days != null ? t('{n} hari', { n: absence.days }) : t('{n} pekan', { n: absence.weeks }))}`;
 }
 
 export function AbsenceBadge({ absence }) {
   if (!absence) return null;
   return (
     <span className={`absence-badge absence-badge--${absence.type}`} title={absenceText(absence)}>
-      {ABSENCE_ICON[absence.type]} {absence.weeks}
+      {ABSENCE_ICON[absence.type]} {absence.days != null ? t('{n} hari', { n: absence.days }) : absence.weeks}
     </span>
   );
 }
@@ -50,7 +50,7 @@ export function newsText(n) {
   if (n.type === 'juara') return `🏆 ${t('Juara {c}!', { c: compLabel(n.detail) })}`;
   if (n.type === 'naik') return `⬆️ ${t('Promosi ke Liga {n}!', { n: n.weeks })}`;
   if (n.type === 'turun') return `⬇️ ${t('Terdegradasi ke Liga {n}', { n: n.weeks })}`;
-  return `${ABSENCE_ICON[n.type] ?? '•'} ${n.name}: ${absenceText({ type: n.type, weeks: n.weeks, detail: n.detail })}`;
+  return `${ABSENCE_ICON[n.type] ?? '•'} ${n.name}: ${absenceText({ type: n.type, weeks: n.weeks, detail: n.detail, days: n.days })}`;
 }
 
 // Bintang kelipatan ½ (15 Nov): 3,5 → "★★★½".
