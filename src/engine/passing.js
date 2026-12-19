@@ -33,8 +33,8 @@ export const SAFE_MARGIN = 0.15; // detik keunggulan minimum atas lawan
 const WEIGHTS = {
   progress: 0.14, // tempo padat: operan ke depan lebih diutamakan
   openness: 0.12,
-  safety: 1.0,
-  distance: 0.01,
+  safety: 1.6,
+  distance: 0.025,
   keeper: 1.5, // jarang mengoper balik ke kiper
   returnPass: 0.6, // hindari operan bolak-balik dengan pemberi operan
 };
@@ -147,22 +147,31 @@ export function evaluatePassOptions({
 
     const speed = passSpeedForDistance(passDistance, arrival);
     const trueMargin = laneMargin(origin, target, speed, opponents);
+    // Penghalang tepat di depan bola terlihat, tidak sama dengan memperkirakan
+    // apakah bek jauh akan memotong operan. Hindari menendang ke kaki lawan.
+    const launchDistance = Math.min(3.0, passDistance);
+    const launchEnd = {
+      x: origin.x + (target.x - origin.x) * launchDistance / passDistance,
+      y: origin.y + (target.y - origin.y) * launchDistance / passDistance,
+    };
+    const blockedAtOrigin = laneOccupied(origin, launchEnd, opponents);
     // Yang dipakai untuk memutuskan adalah rasa aman MENURUT si pemain.
     const margin = misjudge > 0 ? trueMargin + rng.normal(0, misjudge) : trueMargin;
     const openness = Math.min(MAX_OPENNESS, nearestDistance(target, opponents));
     const progress = forwardOf(target, attacksRight) - forwardOf(origin, attacksRight);
 
     const score =
-      WEIGHTS.progress * progressScale * directness * progress +
+      WEIGHTS.progress * progressScale * directness * progress -
+      (blockedAtOrigin ? 3 : 0) +
       WEIGHTS.openness * openness +
-      WEIGHTS.safety * Math.min(margin, MAX_SAFETY_CREDIT) -
+      WEIGHTS.safety * Math.min(margin, MAX_SAFETY_CREDIT) / Math.sqrt(directness) -
       WEIGHTS.distance * passDistance -
       (receiver.role === 'GK' ? WEIGHTS.keeper : 0) -
       (receiver.id === previousOwnerId ? WEIGHTS.returnPass : 0) +
       (isRun ? THROUGH_BALL_BONUS : 0) +
       (bonusFor ? bonusFor(receiver.id) : 0);
 
-    const safe = margin > (isRun ? THROUGH_SAFE_MARGIN : SAFE_MARGIN);
+    const safe = !blockedAtOrigin && margin > (isRun ? THROUGH_SAFE_MARGIN : SAFE_MARGIN);
     options.push({ receiver, target, speed, margin, trueMargin, score, safe, offside, through: !!isRun });
   }
 

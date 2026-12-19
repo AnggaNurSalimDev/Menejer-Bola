@@ -702,7 +702,15 @@ function decideHolder(holder, ball, players, rng, match) {
     directness: match.styles?.[holder.teamId]?.directness ?? 1,
     bonusFor: group ? (rid) => groupPassBonus(group, holder.id, rid, ball.previousOwnerId) : null,
   });
-  const best = options[0] ?? null;
+  const preferred = options[0] ?? null;
+  // Jangan otomatis mengoper berisiko di sepertiga sendiri saat ada jalur aman.
+  // Di tengah/akhir lapangan dan gaya langsung, pilihan progresif tetap diprioritaskan.
+  const ownThird = forwardOf(ball, holder.attacksRight) <= PITCH.length / 3;
+  const direct = match.styles?.[holder.teamId]?.longBalls;
+  const safeExit = ownThird && !direct && preferred && !preferred.safe
+    ? options.find(o => o.safe && forwardOf(o.target, holder.attacksRight) >= forwardOf(ball, holder.attacksRight) - 8)
+    : null;
+  const best = safeExit ?? preferred;
   // Bola lambung ke belakang garis (31 Okt): untuk pelari yang sedang berlari, bila terobosan tanah
   // tidak aman dan ruang di belakang garis lapang (hukuman garis bek tinggi).
   if (runnerAvailable && holder.role !== 'GK' && !(best?.through && best.safe)) {
@@ -2387,6 +2395,11 @@ export function createSimulation(home, away, seed, options = {}) {
         };
       } else {
         pick = pickChaser(own, ball, team.attacksRight, team.chaserId);
+        // Blok rendah/sedang tidak mengejar umpan lawan jauh di luar zona tekanan.
+        // Pemain yang sudah dekat dengan lintasan tetap boleh memotong bola.
+        if (pick && ball.passTeamId !== null && ball.passTeamId !== id &&
+            !pressAllowedAt(styles[id], pick.point, team.attacksRight) &&
+            distance(pick.player, pick.point) > 3) pick = null;
       }
 
       team.chaserId = pick ? pick.player.id : null;
@@ -2589,7 +2602,7 @@ export function createSimulation(home, away, seed, options = {}) {
 
       // Waktu reaksi (stat Antisipasi): selama masih "telat membaca", pemain
       // tetap berlari ke target lamanya walau tugasnya sudah berubah.
-      if (player.reactionDelay > 0 && task !== 'hold') target = player.target;
+      if (player.reactionDelay > 0 && task !== 'hold' && player.id !== ball.passTargetId) target = player.target;
       const dive = dives.get(player.id);
       if (dive) target = dive.target;
 
@@ -2611,7 +2624,7 @@ export function createSimulation(home, away, seed, options = {}) {
       const energy = Math.max(0, Math.min(1, player.condition.energy - (player.condition.energy - drained) * drainScale));
       const condition = driftConfidence({ ...player.condition, energy }, DT);
       const tackleCooldown = cooldownOverrides.get(player.id) ?? Math.max(0, player.tackleCooldown - 1);
-      let reactionDelay = Math.max(0, player.reactionDelay - 1);
+      let reactionDelay = player.id === ball.passTargetId ? 0 : Math.max(0, player.reactionDelay - 1);
       // Bola baru saja dilepas: semua orang kecuali pelepas dan penerima yang dituju harus bereaksi.
       if (ballReleasedBy !== null && player.id !== ballReleasedBy && player.id !== ball.passTargetId) {
         reactionDelay = reactionTicks(player);

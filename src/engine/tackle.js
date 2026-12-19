@@ -31,8 +31,8 @@ export const BEATEN_COOLDOWN_TICKS = 15; // terhuyung 1,5 detik setelah gagal
 export const SUCCESS_COOLDOWN_TICKS = 5;
 
 const BASE_SUCCESS = 0.45;
-const SKILL_WEIGHT = 0.03; // per poin selisih Tackling vs Dribbling
-const STRENGTH_WEIGHT = 0.015; // per poin selisih Kekuatan
+const SKILL_WEIGHT = 0.024; // per poin selisih Tackling vs Dribbling
+const STRENGTH_WEIGHT = 0.012; // per poin selisih Kekuatan
 const MIN_SUCCESS = 0.15;
 const MAX_SUCCESS = 0.85;
 
