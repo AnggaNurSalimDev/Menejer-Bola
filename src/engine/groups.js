@@ -18,9 +18,10 @@ export const GROUP = Object.freeze({
   maxMembers: 4,
   maxPerZone: 4,
   maxGroups: 16,
-  // Satuan sama dengan nilai operan di passing.js (keamanan 1,0 per detik selisih; balik ke pemberi −0,6).
-  passBonus: 0.9,
-  thirdManBonus: 0.3,
+  // Satuan nilai operan (passing.js). Bobot ×1,6 mengikuti kenaikan bobot keamanan,
+  // agar instruksi kelompok tetap terasa tanpa memaksa keberhasilan operan.
+  passBonus: 1.44,
+  thirdManBonus: 0.48,
 });
 
 export function groupErrors(groups) {

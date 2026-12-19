@@ -31,6 +31,8 @@ import { rollBall, predictBallPosition, timeToTravel, passSpeedForDistance } fro
 import { findController } from '../src/engine/touch.js';
 import { goalLineCrossing } from '../src/engine/simulation.js';
 import { isBetweenPosts } from '../src/engine/pitch.js';
+import { evaluatePassOptions } from '../src/engine/passing.js';
+import { deriveMovementProfile } from '../src/engine/movement.js';
 import { tackleSuccessChance } from '../src/engine/tackle.js';
 import {
   CONDITION,
@@ -338,6 +340,28 @@ console.log('Kalibrasi mesin pertandingan');
   const p = actual.players.find(x => x.role !== 'GK');
   const tired = { ...p, condition: { ...p.condition, energy: 0.4, confidence: 0.45 } };
   check('bonus kandang terbatas pada eksekusi; fisik tidak berubah', blunderScale(tired, { homeVenue: true }) < blunderScale(tired, {}) && physicalScale(tired, { homeVenue: true }) === physicalScale(tired, {}) ? [] : ['bonus tidak sesuai']);
+}
+
+console.log('Kalibrasi kekuatan dan operan');
+{
+  const teams = createDemoTeams(12);
+  const st = createSimulation(teams.home, teams.away, 1).getState();
+  const base = st.players.find(p => p.teamId === 'home' && p.role !== 'GK');
+  const player = (id, x, y, teamId = 'home') => ({
+    ...base, id, x, y, teamId, attacksRight: teamId === 'home', role: 'CM', task: 'shape', vx: 0, vy: 0,
+  });
+  const holder = player('holder', 30, 34);
+  const forward = player('forward', 50, 34);
+  const side = player('side', 31, 46);
+  const opponents = [player('blocker', 32, 34, 'away'), player('deep', 90, 34, 'away'), player('deep2', 85, 34, 'away')];
+  const opts = directness => evaluatePassOptions({ holder, origin: holder, teammates: [holder, forward, side], opponents, attacksRight: true, directness });
+  const short = opts(0.75), direct = opts(1.6);
+  check('penghalang dekat kaki membuat jalur operan tidak aman; jalur terbuka masih dipilih', short[0]?.receiver.id === 'side' && short[0].safe && short.find(o => o.receiver.id === 'forward')?.safe === false ? [] : ['pemilihan tidak benar']);
+  const relative = options => options.find(o => o.receiver.id === 'forward').score - options.find(o => o.receiver.id === 'side').score;
+  check('gaya langsung tetap lebih mengutamakan progres dibanding gaya pendek', relative(direct) > relative(short) ? [] : ['arah bobot taktik terbalik']);
+  const weaker = deriveMovementProfile({ ...base.skills, kecepatan: 1, akselerasi: 1, antisipasi: 1 });
+  const stronger = deriveMovementProfile({ ...base.skills, kecepatan: 20, akselerasi: 20, antisipasi: 20 });
+  check('stat fisik dan antisipasi masih berpengaruh dengan rentang profesional terbatas', stronger.maxSpeed > weaker.maxSpeed && stronger.maxAccel > weaker.maxAccel && stronger.reaction < weaker.reaction && stronger.maxSpeed / weaker.maxSpeed < 1.25 ? [] : ['rentang atau arah tidak benar']);
 }
 
 console.log('Wasit, hakim garis & offside (tahap 7a)');

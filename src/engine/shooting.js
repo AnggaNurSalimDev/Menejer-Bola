@@ -80,8 +80,8 @@ const KEEPER_FACTOR = { beaten: 1, stretched: 0.6, set: 0.1 };
 const KEEPER_ON_LANE_FACTOR = 0.1; // kiper sudah berdiri di jalur tembakan
 
 // Tempo padat: pemain lebih berani menembak.
-export const SHOT_QUALITY_THRESHOLD = 0.1;
-export const PRESSURED_SHOT_QUALITY_THRESHOLD = 0.07;
+export const SHOT_QUALITY_THRESHOLD = 0.115;
+export const PRESSURED_SHOT_QUALITY_THRESHOLD = 0.083;
 
 function blockFactor(margin) {
   if (margin > 0) return BLOCK_FACTOR.clear;
