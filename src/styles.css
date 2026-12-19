@@ -29,6 +29,12 @@ body {
   margin-bottom: 12px;
 }
 
+.scoreboard[hidden],
+.scout-bar[hidden],
+.comment-line[hidden] {
+  display: none;
+}
+
 .score {
   font-size: 1.6rem;
   font-weight: 700;
@@ -2989,7 +2995,9 @@ details.fold {
 .career-disclosure { border: 1px solid #343a40; border-radius: 8px; padding: 8px; margin-block: 8px; min-width: 0; }
 .career-disclosure > summary { cursor: pointer; font-weight: 700; padding: 6px; }
 @media (max-width: 640px) {
-  .tabs-bar .grouped-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
-  .tabs-bar .grouped-tabs button { min-height: 42px; font-size: .75rem; padding-inline: 2px; }
+  /* Ukuran tiap tab mengikuti panjang label ID/EN. Hanya nav yang dapat digeser
+     bila layar/font lebih sempit, bukan seluruh halaman. */
+  .tabs-bar .grouped-tabs { display: flex; flex-wrap: nowrap; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  .tabs-bar .grouped-tabs button { flex: 1 0 auto; min-width: max-content; min-height: 42px; font-size: .75rem; padding-inline: 4px; white-space: nowrap; overflow-wrap: normal; }
   .context-tabs button { min-height: 40px; }
 }

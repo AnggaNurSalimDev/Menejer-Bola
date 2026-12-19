@@ -736,7 +736,8 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
   return (
     <main className="app">
       {guide.open && <Guide onClose={guide.close} />}
-      <header className="scoreboard">
+      {/* Keep the DOM refs mounted: match ticks update them directly. */}
+      <header className="scoreboard" hidden={notMatchDay}>
         <TeamLabel team={home} align="right" venue={leagueMatch ? (leagueMatch.userIsHome ? t('kandang') : t('tandang')) : null} mentalityRef={mentalityRefs.home} formationRef={formationRefs.home} logo={leagueMatch && league ? league.profile.logo : defaultLogo(home)} />
         <div className="score">
           <span ref={scoreRef}>0 – 0</span>
@@ -756,8 +757,9 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
         </p>
       )}
       {leagueMatch ? (
-        <div className="scout-bar">
+        <div className="scout-bar" hidden={notMatchDay && tab === 'league'}>
           <span>
+            {notMatchDay && <><b>{home.name} {t('vs')} {away.name}</b> · </>}
             🏆 {leagueMatch.label} · {t('musim {s}', { s: leagueMatch.season })}
             {leagueMatch.knockout ? ` · ${t('gugur: seri → adu penalti')}` : ''} · {leagueMatch.userIsHome ? t('kandang') : t('tandang')} · {t('lawan:')}{' '}
             <b>{t(CLUB_STYLES[awayStyle].label)}</b> · {CLUB_STYLES[awayStyle].formation}
@@ -887,7 +889,7 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
       <div ref={whistleRef} className="whistle-banner" hidden aria-live="polite" />
       <div ref={subToastRef} className="sub-toast" hidden aria-live="polite" />
       <div ref={scriptChipRef} className="script-chip" hidden aria-live="polite" />
-      <div ref={commentRef} className="comment-line" aria-live="polite" />
+      <div ref={commentRef} className="comment-line" aria-live="polite" hidden={notMatchDay} />
 
       {league && (
         <div hidden={tab !== 'league'}>
