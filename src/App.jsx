@@ -20,7 +20,7 @@ import { getPhilosophy } from './engine/philosophy.js';
 import { CLUB_STYLES, STYLE_KEYS, styleTactics, randomStyle } from './engine/clubStyles.js';
 import { buildMatchTeams, seasonOver, clubLogo, matchReportFromState, effectiveLineup, absentPlayers, clubById, isKnockout } from './engine/league.js';
 import { roundLabel, dateLabel } from './components/compLabels.js';
-import { roundDate } from './engine/calendar.js';
+import { roundDate, COMP } from './engine/calendar.js';
 import { INJURY } from './engine/injury.js';
 import { matchRatings, manOfTheMatch } from './engine/playerStats.js';
 import { absenceText } from './components/Status.jsx';
@@ -212,7 +212,9 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
     if (nm) {
       const m = buildMatchTeams(lg, nm.fixture);
       const names = new Map([...m.home.players, ...m.home.bench, ...m.away.players, ...m.away.bench].map((p) => [p.id, p.shortName]));
-      const sim = createSimulation(m.home, m.away, matchSeed, { aiTeams: ['away'], startEnergy: m.startEnergy });
+      const round = lg.calendar[nm.index];
+      const neutral = round.stage === 'F' && round.comp !== COMP.liga;
+      const sim = createSimulation(m.home, m.away, matchSeed, { aiTeams: ['away'], startEnergy: m.startEnergy, venueTeamId: neutral ? null : m.userIsHome ? 'home' : 'away' });
       const st = sim.getState();
       sim.setTactics('away', styleTactics(m.opponent.style, st.players.filter((p) => p.teamId === 'away'), st.teams.away.tactics));
       applyUserTactics(sim, lg.userTactics);
@@ -233,6 +235,7 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
           label: `${roundLabel(lg.calendar[nm.index], clubById(lg, lg.userClubId).tier)} · ${dateLabel(nm.date, { year: false })}`,
           knockout: isKnockout(lg.calendar[nm.index]),
           userIsHome: m.userIsHome,
+          neutral,
           opponentId: m.opponent.id,
           // Absen (14 Nov): pemain inti pengguna yang diganti otomatis, dan pemain lawan yang absen.
           autoSubs: (() => {
@@ -319,7 +322,7 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
     speedRef.current = speed;
   }, [speed]);
   useEffect(() => {
-    crowdTeamRef.current = leagueMatch && !leagueMatch.userIsHome ? away.id : home.id;
+    crowdTeamRef.current = leagueMatch?.neutral ? null : leagueMatch && !leagueMatch.userIsHome ? away.id : home.id;
   }, [leagueMatch, home, away]);
   useEffect(() => {
     if (running) {
@@ -737,7 +740,7 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
     <main className="app">
       {guide.open && <Guide onClose={guide.close} />}
       <header className="scoreboard">
-        <TeamLabel team={home} align="right" venue={leagueMatch ? (leagueMatch.userIsHome ? t('kandang') : t('tandang')) : null} mentalityRef={mentalityRefs.home} formationRef={formationRefs.home} logo={leagueMatch && league ? league.profile.logo : defaultLogo(home)} />
+        <TeamLabel team={home} align="right" venue={leagueMatch ? (leagueMatch.neutral ? t('netral') : leagueMatch.userIsHome ? t('kandang') : t('tandang')) : null} mentalityRef={mentalityRefs.home} formationRef={formationRefs.home} logo={leagueMatch && league ? league.profile.logo : defaultLogo(home)} />
         <div className="score">
           <span ref={scoreRef}>0 – 0</span>
           <span ref={clockRef} className="clock">
@@ -759,7 +762,7 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
         <div className="scout-bar">
           <span>
             🏆 {leagueMatch.label} · {t('musim {s}', { s: leagueMatch.season })}
-            {leagueMatch.knockout ? ` · ${t('gugur: seri → adu penalti')}` : ''} · {leagueMatch.userIsHome ? t('kandang') : t('tandang')} · {t('lawan:')}{' '}
+            {leagueMatch.knockout ? ` · ${t('gugur: seri → adu penalti')}` : ''} · {leagueMatch.neutral ? t('netral') : leagueMatch.userIsHome ? t('kandang') : t('tandang')} · {t('lawan:')}{' '}
             <b>{t(CLUB_STYLES[awayStyle].label)}</b> · {CLUB_STYLES[awayStyle].formation}
           </span>
           <button type="button" className="link-btn" disabled={leagueInProgress} onClick={toFriendly} title={leagueInProgress ? t('Selesaikan laga liga dulu') : undefined}>

@@ -26,7 +26,7 @@ export const CONDITION = Object.freeze({
   // Kelelahan baru terasa setelah tenaga turun melewati ambang ini.
   fatigueFreeZone: 0.2,
   fatigueBlunder: 0.5, // tambahan besar blunder per satuan kelelahan di atas ambang
-  fatiguePhysical: 0.25, // pengurangan laju & percepatan per satuan kelelahan di atas ambang
+  fatiguePhysical: 0.18, // pengurangan laju & percepatan per satuan kelelahan di atas ambang
 
   // --- Determinasi: menahan efek lelah saat tertinggal atau di menit akhir ---
   determinationShield: 0.6, // bagian efek lelah yang ditahan oleh determinasi 20
@@ -50,6 +50,7 @@ export const CONDITION = Object.freeze({
   bigChanceBlunder: 0.25, // peluang besar (tembakan dekat), ketenangan 1
 
   // --- Batas (dokumen arah 5C) ---
+  venueComposure: 0.08, // bonus fokus tuan rumah, tidak mengubah kecepatan/skill permanen
   maxBlunderPenalty: 0.3, // besar blunder paling banyak +30%
   maxPhysicalPenalty: 0.3, // laju & percepatan paling banyak −30%
 
@@ -62,7 +63,7 @@ export const CONDITION = Object.freeze({
   // --- Insting gol (28 Okt): dorongan menembak naik makin dekat gawang lawan (bukan nerf) ---
   // Pengali ambang tembak pada jarak dekat penuh: Insting 1 … 20. Efeknya mulai terasa di
   // instinctStart meter dan penuh di instinctFull meter dari tengah gawang.
-  instinctShotThreshold: { worst: 1.1, best: 0.45 },
+  instinctShotThreshold: { worst: 1.0, best: 0.55 },
   instinctStart: 32,
   instinctFull: 20,
 
@@ -73,14 +74,14 @@ export const CONDITION = Object.freeze({
 // Perubahan kepercayaan diri per peristiwa (sebelum dikali kepekaan untuk kegagalan).
 export const CONFIDENCE_EVENTS = Object.freeze({
   passCompleted: 0.012,
-  goal: 0.25,
+  goal: 0.15,
   tackleWon: 0.05,
   save: 0.06,
   heavyTouch: -0.09,
   passIntercepted: -0.075,
   dispossessed: -0.075,
   beaten: -0.05,
-  conceded: -0.12,
+  conceded: -0.07,
   offside: -0.04,
 });
 
@@ -147,7 +148,7 @@ export function blunderScale(player, context = {}) {
   if (context.bigChance) penalty += (1 - composure) * CONDITION.bigChanceBlunder;
   // Kurang paham taktik (15 Nov): keputusan & eksekusi lebih buruk (0 = tidak ada efek).
   if (context.understanding > 0) penalty += context.understanding * 0.15; // = UNDERSTANDING.blunder (simulation.js)
-  const nerfed = 1 + Math.min(CONDITION.maxBlunderPenalty, Math.max(0, penalty));
+  const nerfed = 1 + Math.max(0, Math.min(CONDITION.maxBlunderPenalty, penalty) - (context.homeVenue ? CONDITION.venueComposure : 0));
   return nerfed * (1 - onFireAmount(c) * CONDITION.fireBlunderBonus);
 }
 

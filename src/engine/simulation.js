@@ -62,7 +62,7 @@ import {
 } from './tackle.js';
 import { findController } from './touch.js';
 import { assignMarks, blendTowardMark, BACK_LINE_ROLES } from './marking.js';
-import { catchChance, parryVelocity, isKeeperHandling } from './keeper.js';
+import { catchChance, parryVelocity, isKeeperHandling, wideDeflection } from './keeper.js';
 import {
   initialCondition,
   drainEnergy,
@@ -171,11 +171,11 @@ import { scuffleTargets, scuffleRefereeSpot, protestTarget, assignScuffleStyles,
 // Pemegang bola
 // Tempo padat (pertandingan 2 × 5 menit): bola dilepas dalam 0,5–1,5 detik.
 const HOLD_MIN_TICKS = 5;
-const HOLD_MAX_TICKS = 15;
+const HOLD_MAX_TICKS = 13;
 const MIN_HOLD_TICKS = 3; // setelah tempo & Keputusan, tetap butuh sentuhan
 const KEEPER_HOLD_MIN_TICKS = 5;
 const KEEPER_HOLD_MAX_TICKS = 10;
-const FORCED_PASS_TICKS = 25; // terlalu lama tanpa opsi aman → oper yang terbaik saja
+const FORCED_PASS_TICKS = 23; // terlalu lama tanpa opsi aman → oper yang terbaik saja
 const PRESSURE_RADIUS = 3; // meter
 const PRESSURED_MIN_TICKS = 4; // ditekan pun, pemain butuh sejenak untuk melepas operan
 const PRESSURED_FORCED_TICKS = 8;
@@ -303,6 +303,7 @@ function conditionContext(player, players, match, extra = {}) {
     minute: match.minute,
     pressured,
     understanding: match.understanding?.[player.teamId] ?? 0,
+    homeVenue: match.venueTeamId === player.teamId,
     ...extra,
   };
 }
@@ -366,6 +367,9 @@ function clearVelocity(holder, ball, rng, scale) {
     sideSign * rng.range(CLEAR_MIN_ANGLE, CLEAR_MAX_ANGLE) +
     rng.normal(0, blunder(holder, 'passAngle') * scale);
   const speed = Math.min(MAX_KICK_SPEED, rng.range(CLEAR_MIN_SPEED, CLEAR_MAX_SPEED));
+  if (forwardOf(ball, holder.attacksRight) <= 8 && rng.chance(0.4)) {
+    return wideDeflection(ball, holder.attacksRight, speed * 0.65, rng);
+  }
   return { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed };
 }
 
@@ -647,7 +651,7 @@ function decideHolder(holder, ball, players, rng, match) {
       opponents,
       attacksRight: holder.attacksRight,
       pressured,
-      thresholdScale: shotThresholdScale(holder) * instinctShotScale(holder, toGoal),
+      thresholdScale: shotThresholdScale(holder) * instinctShotScale(holder, toGoal) * (context.homeVenue ? 0.95 : 1),
       shotSpeed: shotSpeedFor(holder),
       screeners: players.filter((p) => p.id !== holder.id),
     });
@@ -804,8 +808,13 @@ const DEFLECT_SPREAD = (60 * Math.PI) / 180;
 // dan terus ke arah gawang → sering keluar lewat garis gawang → sepak pojok.
 const DEFLECT_ON_CHANCE = 0.5;
 
-function deflectVelocity(ball, rng) {
+function deflectVelocity(ball, rng, contact, blocker) {
   const speed = Math.hypot(ball.vx, ball.vy);
+  // Blok dekat garis gawang dapat tetap membawa momentum bola ke luar samping gawang.
+  // Bukan sepak pojok otomatis: lintasan masih diperiksa dan dapat dipotong pemain.
+  if (forwardOf(contact, blocker.attacksRight) <= 16 && rng.chance(0.48)) {
+    return wideDeflection(contact, blocker.attacksRight, speed * rng.range(0.55, 0.75), rng);
+  }
   if (rng.chance(DEFLECT_ON_CHANCE)) {
     const turn = (rng.chance(0.5) ? 1 : -1) * rng.range(0.5, 1.2);
     const angle = Math.atan2(ball.vy, ball.vx) + turn;
@@ -854,7 +863,7 @@ function isShotReachingKeeper(ball, player, point) {
 function gainControl(ball, controller, stats, rng, note, tempo = 1) {
   if (typeof note !== 'function') throw new TypeError('gainControl: note wajib berupa fungsi');
   if (!(tempo > 0)) throw new RangeError(`gainControl: tempo tidak valid ${tempo}`);
-  if (ball.passTeamId !== null && controller.teamId === ball.passTeamId) {
+  if (ball.passTeamId !== null && controller.teamId === ball.passTeamId && controller.id !== ball.kickerId) {
     stats.passes[controller.teamId].completed += 1;
     if (ball.kickerId) note(ball.kickerId, 'passCompleted');
   } else if (ball.passTeamId !== null && ball.kickerId) {
@@ -1536,6 +1545,8 @@ export function createSimulation(home, away, seed, options = {}) {
   const rng = createRng(seed);
   let state = createMatchState(home, away);
   const teamIds = Object.keys(state.teams);
+  const venueTeamId = options.venueTeamId ?? null;
+  if (venueTeamId !== null && !teamIds.includes(venueTeamId)) throw new RangeError('createSimulation: id tim kandang tidak valid');
   // Kondisi antar-laga (15 Nov): options.startEnergy { idPemain: 0,2–1 } = tenaga awal (inti & cadangan).
   const startEnergy = options.startEnergy ?? {};
   for (const [id, e] of Object.entries(startEnergy)) if (!(e >= 0.2 && e <= 1)) throw new RangeError(`createSimulation: tenaga awal ${id} di luar 0,2–1 (${e})`);
@@ -1669,11 +1680,12 @@ export function createSimulation(home, away, seed, options = {}) {
     const injuredIds = new Set(next.players.filter((p) => p.injury).map((p) => p.id));
     const due = (q) => prev.period === 'second' || injuredIds.has(q.outId);
     if (!teamIds.some((id) => next.teams[id].subQueue.some(due))) return next;
-    const before = new Set(next.players.map((p) => p.id));
     next = applySubstitutions(next, tick, undefined, prev.period === 'second' ? null : injuredIds);
-    const replaced = new Map(
-      next.players.filter((p) => !before.has(p.id)).map((p) => [prev.players.find((q) => q.slot === p.slot && q.teamId === p.teamId && !next.players.some((r) => r.id === q.id))?.id, p.id]),
-    );
+    // Injury/send-off can reslot a formation before substitutions; use the actual
+    // executed queue, not the player's old slot, when transferring restart ownership.
+    const replaced = new Map((next.subNotices ?? [])
+      .filter((n) => n.tick === tick && n.status === 'masuk')
+      .map((n) => [n.outId, n.inId]));
     if (next.incident?.takerId && replaced.has(next.incident.takerId)) {
       next = { ...next, incident: { ...next.incident, takerId: replaced.get(next.incident.takerId) } };
     }
@@ -1964,7 +1976,7 @@ export function createSimulation(home, away, seed, options = {}) {
     // Kondisi (tahap 6): skor & menit untuk konteks, dan peristiwa percaya diri
     // yang dikumpulkan sepanjang tick lalu diterapkan di akhir.
     const philosophies = Object.fromEntries(teamIds.map((id) => [id, getPhilosophy(teams[id].philosophy)]));
-    const match = { goals: prev.stats.goals, minute: gameClock(prev).minute, teamIds, philosophies, understanding };
+    const match = { goals: prev.stats.goals, minute: gameClock(prev).minute, teamIds, philosophies, understanding, venueTeamId };
     // Taktik aktif tiap tim: tim yang diatur AI menyesuaikan diri (kalah jumlah → garis rendah);
     // tim pengguna memakai taktiknya apa adanya. Lalu gaya efektif tick ini, termasuk jendela
     // transisi (baru kehilangan / merebut bola).
@@ -2871,7 +2883,7 @@ export function createSimulation(home, away, seed, options = {}) {
           takeControl(keeper, contact);
         } else {
           stats.saves[keeper.teamId].parried += 1;
-          ball = releaseBall({ ...ball, ...contact }, keeper, parryVelocity(keeper, speed, rng, contact.y), keepOffside());
+          ball = releaseBall({ ...ball, ...contact }, keeper, parryVelocity(keeper, speed, rng, contact.y, contact.x), keepOffside());
           startReactions(keeper.id);
         }
       } else if (candidates.length > 0) {
@@ -2957,7 +2969,7 @@ export function createSimulation(home, away, seed, options = {}) {
         } else {
           stats.saves[keeper.teamId].parried += 1;
           note(keeper.id, 'save');
-          ball = releaseBall({ ...ball, ...clampToPitch(contact) }, keeper, parryVelocity(keeper, speed, rng, contact.y), keepOffside());
+          ball = releaseBall({ ...ball, ...clampToPitch(contact) }, keeper, parryVelocity(keeper, speed, rng, contact.y, contact.x), keepOffside());
           startReactions(keeper.id);
         }
       } else if (
@@ -2970,7 +2982,7 @@ export function createSimulation(home, away, seed, options = {}) {
         const blocker = touch.player;
         const contact = { x: from.x + (rolled.x - from.x) * touch.u, y: from.y + (rolled.y - from.y) * touch.u };
         stats.blocks[blocker.teamId] += 1;
-        ball = releaseBall({ ...ball, ...clampToPitch(contact) }, blocker, deflectVelocity(ball, rng), keepOffside());
+        ball = releaseBall({ ...ball, ...clampToPitch(contact) }, blocker, deflectVelocity(ball, rng, contact, blocker), keepOffside());
         startReactions(blocker.id);
       } else if (
         touch &&
@@ -2987,7 +2999,6 @@ export function createSimulation(home, away, seed, options = {}) {
         // Sentuhan pertama terlalu jauh: bola memantul dari kaki dan bisa direbut siapa saja.
         const player = touch.player;
         const contact = { x: from.x + (rolled.x - from.x) * touch.u, y: from.y + (rolled.y - from.y) * touch.u };
-        if (ball.passTeamId !== null && player.teamId === ball.passTeamId) stats.passes[player.teamId].completed += 1;
         if (ball.lastTouchTeamId !== null && player.teamId !== ball.lastTouchTeamId) stats.turnovers += 1;
         stats.heavyTouches[player.teamId] += 1;
         note(player.id, 'heavyTouch');

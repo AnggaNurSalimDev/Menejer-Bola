@@ -48,12 +48,12 @@ import { flagChance } from '../src/engine/officials.js';
 import { foulChance, cautionScale, callChance, advantageApplies, initialDiscipline, resolveIncident } from '../src/engine/fouls.js';
 import { kickoffTargets, pickKickoffTaker, penaltyTargets, pickPenaltyTaker, penaltySpot } from '../src/engine/simulation.js';
 import { instinctShotScale } from '../src/engine/condition.js';
-import { shotSpeedFor, isScreened, SHOT_POWER } from '../src/engine/shooting.js';
+import { shotSpeedFor, isScreened, SHOT_POWER, evaluateShot } from '../src/engine/shooting.js';
 import { createTeam } from '../src/engine/teams.js';
 import { blunderFromStats } from '../src/engine/skill.js';
 import { lingerTicks, freeKickSettleTargets, AFTER_INCIDENT } from '../src/engine/simulation.js';
 import { pickCover } from '../src/engine/roles.js';
-import { parryVelocity } from '../src/engine/keeper.js';
+import { parryVelocity, wideDeflection } from '../src/engine/keeper.js';
 import { boxRunSpots } from '../src/engine/simulation.js';
 import { reshape, outfieldSlots, tacticsErrors, defaultTactics, teamStyle, TRANSITION, coachTactics, pressAllowedAt, LINE_OPTIONS, laneSlot, LANES, effectiveSlot, clampCustomSlot, CUSTOM_SLOT, minCostAssignment, baseSlots, ZONES, zoneWeights, toTeamFrame, zonedSlot, zoneCenter, mirrorZone, mirrorGroups } from '../src/engine/tactics.js';
 import { slotForPoint } from '../src/engine/shape.js';
@@ -305,6 +305,39 @@ console.log('Insting gol & tembakan jarak jauh');
   if (isScreened(origin, aim, keeper, [{ role: 'CB', x: 90, y: 40 }])) e.push('pemain jauh dari jalur dianggap menghalangi');
   if (isScreened(origin, aim, keeper, [{ role: 'CB', x: 101.5, y: 31.5 }])) e.push('pemain tepat di depan kiper dianggap menghalangi pandangan');
   check(`dorongan menembak naik dekat gawang; tenaga tendangan ${weak}–${strong} m/s; pandangan kiper terhalang`, e);
+}
+
+console.log('Kalibrasi mesin pertandingan');
+{
+  const profile = { maxSpeed: 7, maxAccel: 4, reaction: 0.3, keeperReach: 1.8 };
+  const origin = { x: 85, y: 34 };
+  const keeper = { id: 'k', role: 'GK', attacksRight: false, x: 103, y: 32, profile };
+  const blocker = { id: 'b', role: 'CB', attacksRight: false, x: 95, y: 35.53, profile };
+  const shot = evaluateShot({ origin, opponents: [keeper, blocker], attacksRight: true, pressured: false, shotSpeed: 26 });
+  check('bidikan beralih ke jalur lain jika tiang jauh tertutup', shot && shot.quality > 0 && shot.aim.y < 34 ? [] : ['jalur terbuka tidak dinilai']);
+  const rng = createRng(123);
+  const errs = [];
+  for (const attacksRight of [true, false]) {
+    const point = { x: attacksRight ? 6 : PITCH.length - 6, y: PITCH.width / 2 };
+    for (let i = 0; i < 30; i++) {
+      const v = wideDeflection(point, attacksRight, 12, rng);
+      const crossY = point.y + v.vy * ((attacksRight ? 0 : PITCH.length) - point.x) / v.vx;
+      if (isBetweenPosts(crossY) || (attacksRight ? v.vx >= 0 : v.vx <= 0) || Math.abs(Math.hypot(v.vx, v.vy) - 12) > 1e-8) errs.push('arah/laju defleksi tidak valid');
+    }
+  }
+  check('defleksi melebar mempertahankan laju, diarahkan ke luar tiang pada kedua sisi', errs);
+  const teams = createDemoTeams(2026);
+  const neutral = createSimulation(teams.home, teams.away, 17, { aiTeams: [] });
+  const explicit = createSimulation(teams.home, teams.away, 17, { aiTeams: [], venueTeamId: null });
+  let actual, expected;
+  for (let i = 0; i < 400; i++) { actual = neutral.step(); expected = explicit.step(); }
+  check('venue netral eksplisit identik dengan default', JSON.stringify(actual) === JSON.stringify(expected) ? [] : ['berbeda']);
+  let rejected = false;
+  try { createSimulation(teams.home, teams.away, 17, { venueTeamId: 'unknown' }); } catch (e) { rejected = e instanceof RangeError; }
+  check('venue tidak dikenal ditolak', rejected ? [] : ['diterima']);
+  const p = actual.players.find(x => x.role !== 'GK');
+  const tired = { ...p, condition: { ...p.condition, energy: 0.4, confidence: 0.45 } };
+  check('bonus kandang terbatas pada eksekusi; fisik tidak berubah', blunderScale(tired, { homeVenue: true }) < blunderScale(tired, {}) && physicalScale(tired, { homeVenue: true }) === physicalScale(tired, {}) ? [] : ['bonus tidak sesuai']);
 }
 
 console.log('Wasit, hakim garis & offside (tahap 7a)');
@@ -1814,7 +1847,9 @@ console.log('Kelompok (2 Nov)');
   const errs = [];
   let toMember = 0;
   let toMember0 = 0;
-  for (const seed of [1, 2, 3]) {
+  let attempts = 0;
+  let attempts0 = 0;
+  for (const seed of Array.from({ length: 12 }, (_, i) => i + 1)) {
     for (const withGroups of [false, true]) {
       const sim = createSimulation(teams.home, teams.away, seed, { aiTeams: ['away'] });
       let st = sim.getState();
@@ -1823,6 +1858,7 @@ console.log('Kelompok (2 Nov)');
       if (withGroups) st = sim.setTactics('home', { groups });
       // Hitung operan ke anggota pada kedua laga dengan definisi kelompok yang sama (laga tanpa kelompok = pembanding).
       let n = 0;
+      let eligible = 0;
       while (st.period === 'first') {
         const before = st;
         st = sim.step();
@@ -1835,14 +1871,17 @@ console.log('Kelompok (2 Nov)');
           const zone = Object.entries(w).sort((x, y) => y[1] - x[1])[0][0];
           const ag = holder?.teamId === 'home' ? activeGroup(groups, zone, o) : null;
           const g = ag && ag.memberIds.includes(st.ball.passTargetId) ? ag : null;
+          if (ag) eligible += 1;
           if (g) n += 1;
         }
       }
-      if (withGroups) toMember += n;
-      else toMember0 += n;
+      if (withGroups) { toMember += n; attempts += eligible; }
+      else { toMember0 += n; attempts0 += eligible; }
     }
   }
-  check(`kelompok menambah operan antar anggota di zonanya (${toMember0} → ${toMember})`, toMember > toMember0 * 1.15 ? [] : ['tidak naik']);
+  const rate0 = toMember0 / attempts0;
+  const rate = toMember / attempts;
+  check(`kelompok menambah proporsi operan antar anggota di zonanya (${(rate0*100).toFixed(1)}% → ${(rate*100).toFixed(1)}%)`, attempts0 > 100 && attempts > 100 && rate > rate0 * 1.15 ? [] : ['sampel kurang atau kenaikan relatif di bawah 15%']);
   check('state valid dengan kelompok', errs.slice(0, 5));
   const sim2 = createSimulation(teams.home, teams.away, 3, { aiTeams: ['away'] });
   const s2 = sim2.getState();

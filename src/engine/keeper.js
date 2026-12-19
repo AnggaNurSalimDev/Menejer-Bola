@@ -8,7 +8,7 @@
 // Bola di tangan: kiper yang memegang bola di kotak penaltinya sendiri tidak
 // boleh ditekel dan tidak ditekan; lawan mundur ke posisinya.
 
-import { insideOwnPenaltyArea } from './pitch.js';
+import { PITCH, insideOwnPenaltyArea } from './pitch.js';
 import { blunder } from './skill.js';
 
 const EASY_CATCH_SPEED = 10; // m/s: di bawah ini selalu tertangkap
@@ -33,17 +33,24 @@ export function catchChance(ballSpeed, keeper = null) {
 // gawang → keluar lewat garis gawang → sepak pojok.
 export const PARRY_WIDE_CHANCE = 0.4;
 
-// ballY (opsional): posisi bola saat ditepis, untuk memilih sisi tepisan melebar.
-export function parryVelocity(keeper, ballSpeed, rng, ballY = null) {
-  const base = keeper.attacksRight ? 0 : Math.PI; // ke arah lapangan, menjauhi gawang sendiri
+// Arah defleksi ke samping mulut gawang. Titik tuju berada di garis gawang, tetapi
+// laju mengikuti momentum asli; gesekan dan pemain lain tetap menentukan bola keluar.
+export function wideDeflection(point, attacksRight, speed, rng) {
+  const mid = PITCH.width / 2;
+  const side = point.y >= mid ? 1 : -1;
+  const lineX = attacksRight ? 0 : PITCH.length;
+  const targetY = mid + side * Math.max(PITCH.goalWidth / 2 + rng.range(1.5, 6), Math.abs(point.y - mid) + 1);
+  const dx = lineX - point.x + (attacksRight ? -0.3 : 0.3);
+  const dy = targetY - point.y;
+  const length = Math.hypot(dx, dy);
+  return { vx: speed * dx / length, vy: speed * dy / length };
+}
+
+// Kontak aktual dipakai untuk arah tepisan; fallback untuk pemanggil lama.
+export function parryVelocity(keeper, ballSpeed, rng, ballY = null, ballX = null) {
+  const base = keeper.attacksRight ? 0 : Math.PI;
   if (rng.chance(PARRY_WIDE_CHANCE)) {
-    // Ke samping, sedikit ke belakang (ke arah garis gawang sendiri).
-    const mid = 34;
-    const side = (ballY ?? keeper.y) >= mid ? 1 : -1;
-    const backward = keeper.attacksRight ? -1 : 1;
-    const angle = Math.atan2(side, backward * rng.range(0.7, 1.6));
-    const speed = ballSpeed * rng.range(PARRY_SPEED_MIN, PARRY_SPEED_MAX);
-    return { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed };
+    return wideDeflection({ x: ballX ?? keeper.x ?? (keeper.attacksRight ? 3 : PITCH.length - 3), y: ballY ?? keeper.y }, keeper.attacksRight, ballSpeed * rng.range(0.4, 0.6), rng);
   }
   const angle = base + rng.range(-PARRY_SPREAD, PARRY_SPREAD);
   const speed = ballSpeed * rng.range(PARRY_SPEED_MIN, PARRY_SPEED_MAX);
