@@ -61,7 +61,7 @@ import { THROW_IN, throwRange } from '../src/engine/simulation.js';
 import { logoErrors, initials, cleanLogoText, contrastColor, defaultLogo } from '../src/engine/logo.js';
 import { readSaves, writeSlot, deleteSlot, slotSummary, SLOTS, SAVE_KEY } from '../src/saves.js';
 import { updateProfile, colorDistance } from '../src/engine/league.js';
-import { createLeague, leagueErrors, buildMatchTeams, completeWeek, standings, parseLeague, newSeason, buyPlayer, sellPlayer, setStarter, playerValue, clubById, roleGroup, clubLogo, roleReference, setActiveTemplate, understandingFor, familiarityOf, statKey, currentRound, topPlayers, restTired, setTraining, clubStrength, simulateToUserMatch, TIERS, isKnockout, userFixture, packLeague, migrateLeague, matchReportFromState, effectiveLineup, isAvailable, wageBill, renewContract, seasonOver, absentPlayers, LEAGUE, quickResult, starterPlayers, carriedFit } from '../src/engine/league.js';
+import { createLeague, leagueErrors, buildMatchTeams, completeWeek, standings, parseLeague, newSeason, buyPlayer, sellPlayer, setStarter, playerValue, clubById, roleGroup, clubLogo, roleReference, setActiveTemplate, understandingFor, familiarityOf, statKey, currentRound, topPlayers, restTired, setTraining, clubStrength, simulateToUserMatch, TIERS, isKnockout, userFixture, packLeague, migrateLeague, clubIncome, roundFinance, matchReportFromState, effectiveLineup, isAvailable, wageBill, renewContract, seasonOver, absentPlayers, LEAGUE, quickResult, starterPlayers, carriedFit } from '../src/engine/league.js';
 import { CLUB_STYLES, STYLE_KEYS, styleTactics, styleErrors, randomStyle } from '../src/engine/clubStyles.js';
 import { GROUP_ZONES, groupErrors, activeGroup, groupPassBonus, renameInGroups } from '../src/engine/groups.js';
 import { scriptErrors, renameInScripts, SCRIPT_ZONES, triggerMet, advanceScript } from '../src/engine/scripts.js';
@@ -929,7 +929,7 @@ console.log('Profil karier, logo & simpanan (14 Nov)');
   const v1 = { ...createLeague(3), version: 1 };
   delete v1.profile;
   const mig = parseLeague(JSON.stringify(v1));
-  check('liga v1 (sebelum menu utama) dimigrasi: profil bawaan, valid', mig && mig.version === 8 && mig.profile.managerName === 'Manajer' && logoErrors(mig.profile.logo).length === 0 ? [] : ['gagal']);
+  check('liga v1 (sebelum menu utama) dimigrasi: profil bawaan, valid', mig && mig.version === 9 && mig.profile.managerName === 'Manajer' && logoErrors(mig.profile.logo).length === 0 ? [] : ['gagal']);
 
   // Simpanan dengan penyimpanan tiruan.
   const mem = () => {
@@ -1073,9 +1073,9 @@ console.log('Cedera, absen, skorsing & kontrak (14 Nov)');
   check('laporan laga dengan pemain asing ditolak', badRep ? [] : ['diterima']);
 
   // Kontrak & gaji.
-  check('semua pemain punya kontrak 1–4 musim & gaji; pemasukan = maks(dasar kasta, gaji awal + 2)', lg.clubs.every((c) => c.players.every((p) => p.contract.seasons >= 1 && p.contract.seasons <= 4 && p.contract.wage > 0)) && Math.abs(lg.income - Math.max(LEAGUE.tierIncome[me.tier], wageBill(me) + LEAGUE.incomeMargin)) < 0.051 ? [] : ['salah']);
-  check('anggaran pekan = anggaran + pemasukan − gaji', Math.abs(w1.budget - (lgY.budget + lgY.income - wageBill(clubById(w1, w1.userClubId)))) < 0.051 ? [] : [`${w1.budget}`]);
-  const shortP = me.players.find((p) => p.contract.seasons === 1) ?? me.players[0];
+  check('semua pemain punya kontrak 1–4 musim & gaji; pemasukan berdasarkan kasta dan klub', lg.clubs.every((c) => c.players.every((p) => p.contract.seasons >= 1 && p.contract.seasons <= 4 && p.contract.wage > 0)) && lg.income === clubIncome(me) ? [] : ['salah']);
+  check('anggaran babak = anggaran + arus kas menurut hari/laga', Math.abs(w1.budget - (lgY.budget + roundFinance(lgY).net)) < 0.051 ? [] : [`${w1.budget}`]);
+  const shortP = me.players.find((p) => p.contract.seasons === 1 && p.age < 32) ?? me.players.find((p) => p.contract.seasons === 1);
   const rn = renewContract(lg, shortP.uid, 3);
   check('perpanjang kontrak: 3 musim, gaji naik ≥10% (tidak turun)', !rn.error && pl(rn.league, shortP.uid).contract.seasons === 3 && pl(rn.league, shortP.uid).contract.wage >= shortP.contract.wage ? [] : [rn.error ?? 'salah']);
   check('perpanjang ke durasi yang tidak lebih panjang ditolak', renewContract(rn.league, shortP.uid, 2).error ? [] : ['diterima']);
@@ -1099,7 +1099,7 @@ console.log('Cedera, absen, skorsing & kontrak (14 Nov)');
     delete p.yellows;
   }
   const m3 = parseLeague(JSON.stringify(v2));
-  check('liga v2 dimigrasi (lewat v3) ke v4: kontrak, pemasukan, tanpa absen', m3 && m3.version === 8 && m3.income > 0 && leagueErrors(m3).length === 0 ? [] : ['gagal']);
+  check('liga v2 dimigrasi (lewat v3) ke v4: kontrak, pemasukan, tanpa absen', m3 && m3.version === 9 && m3.income > 0 && leagueErrors(m3).length === 0 ? [] : ['gagal']);
   // Satu musim penuh: semua klub kehilangan pemain sesekali, AI juga.
   let full = createLeague(43);
   let maxAbsentAi = 0;
@@ -1199,7 +1199,7 @@ console.log('Liga 3 kasta, piala & naik-turun (15 Nov; dasar 10 Nov)');
   delete v3.history;
   v3.fixtures = [];
   const mig = migrateLeague(v3);
-  check('liga v3 (10 klub) dimigrasi ke dunia 3 kasta: valid, klub lama di Liga 1, anggaran tetap', mig && mig.version === 8 && leagueErrors(mig).length === 0 && v3.clubs.every((c) => clubById(mig, c.id).tier === 1) && mig.budget === v3.budget ? [] : mig ? leagueErrors(mig).slice(0, 2) : ['null']);
+  check('liga v3 (10 klub) dimigrasi ke dunia 3 kasta: valid, klub lama di Liga 1, anggaran tetap', mig && mig.version === 9 && leagueErrors(mig).length === 0 && v3.clubs.every((c) => clubById(mig, c.id).tier === 1) && mig.budget === v3.budget ? [] : mig ? leagueErrors(mig).slice(0, 2) : ['null']);
 }
 
 console.log('Statistik pemain, umur, potensi, kondisi, latihan (15 Nov)');
@@ -1576,7 +1576,7 @@ console.log('Hari demi hari & karier manajer (16 Nov)');
   const v6 = { ...createLeague(5), version: 6 };
   delete v6.career;
   const m = migrateLeague(v6);
-  if (!m || m.version !== 8 || m.career !== null || leagueErrors(m).length) e5.push('migrasi v6 gagal');
+  if (!m || m.version !== 9 || m.career !== null || leagueErrors(m).length) e5.push('migrasi v6 gagal');
   else {
     const w = CAR.withCareer(m);
     if (CAR.careerErrors(w).length) e5.push(...CAR.careerErrors(w));

@@ -2136,6 +2136,13 @@ details.fold {
   color: #ced4da;
   margin-bottom: 8px;
 }
+.sm-finance {
+  flex: 1 1 100%;
+  border-top: 1px solid #2b313a;
+  padding-top: 4px;
+}
+.sm-finance summary { cursor: pointer; }
+.sm-finance p { margin: 6px 0; }
 .sm-columns {
   display: grid;
   gap: 16px;

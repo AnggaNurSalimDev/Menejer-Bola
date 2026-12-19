@@ -47,7 +47,7 @@ import {
   refreshAbsence,
   injuryWeeks,
   starterPlayers,
-  wageBill,
+  clubIncome,
   isKnockout,
 } from './league.js';
 
@@ -320,7 +320,7 @@ export function switchClub(league, clubId, why) {
   const closed = { ...currentStint(league), end: { season: league.season, week: league.week, why } };
   const moved = { ...league, userClubId: clubId };
   const stints = [...c0.stints.slice(0, -1), closed, newStint(moved, clubId, c0.day)];
-  const income = round1(Math.max(LEAGUE.tierIncome[club.tier], wageBill(club) + LEAGUE.incomeMargin));
+  const income = clubIncome(club);
   const news = [{ week: league.week, uid: '', name: club.name, type: 'pindah', weeks: 0, detail: why }, ...league.news].slice(0, LEAGUE.newsMax);
   const next = {
     ...moved,
@@ -329,6 +329,7 @@ export function switchClub(league, clubId, why) {
     userTactics: null,
     budget: CAREER.switchBudget[club.tier],
     income,
+    lastFinance: null,
     news,
     career: pushDiary({ ...c0, stints, board: freshBoard(moved, clubId), pending: null }, [{ day: c0.day, type: 'pindah', clubId, why }]),
   };

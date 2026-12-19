@@ -7,7 +7,7 @@ import {
   seasonOver,
   updateProfile,
   clubLogo,
-  wageBill,
+  financeSummary,
   absentPlayers,
   currentRound,
   eliteTables,
@@ -310,7 +310,7 @@ export default function LeagueTab({ league, onChange, locked, onGoMatch }) {
           </h3>
           <p className="league-sub">
             <ClubLogo logo={league.profile.logo} size={18} title={user.name} /> {user.name} · {t('Liga {n}', { n: user.tier })} · {t('Manajer')}: {league.profile.managerName} · {t('anggaran')}{' '}
-            <b>{t('{n} jt', { n: league.budget })}</b> · {t('pemasukan {n} jt/pekan', { n: league.income })} · {t('gaji {n} jt/pekan', { n: wageBill(user) })}
+            <b>{t('{n} jt', { n: league.budget })}</b> · {t('bersih {n} jt/pekan', { n: financeSummary(league).net })}
           </p>
         </div>
         {!over && (

@@ -62,7 +62,7 @@ const club = clubById(league, league.userClubId);
 const day = roundDate(league.season, league.week);
 const legacy = { ...league, version: 7, clubs: league.clubs.map((c) => c.id !== club.id ? c : { ...c, players: c.players.map((x, i) => i === 0 ? { ...x, absence: { type: 'cedera', weeks: 2, detail: 'ringan' } } : x) }) };
 const migrated = migrateLeague(legacy);
-assert.equal(migrated.version, 8);
+assert.equal(migrated.version, 9);
 assert.equal(clubById(migrated, club.id).players[0].absence.untilDay, day + 14 * DAY);
 assert.ok(parseLeague(JSON.stringify(packLeague(migrated))));
 const withoutGK = { ...league, clubs: league.clubs.map((c) => c.id !== club.id ? c : { ...c, players: c.players.map((x) => x.role === 'GK' ? withAbsence(x, 'cedera', 1, 'ringan', day) : x) }) };
