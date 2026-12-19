@@ -1,7 +1,9 @@
 name: Itch HTML5 build
 on:
   push:
-    branches: [ui/mobile-step-1]
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
