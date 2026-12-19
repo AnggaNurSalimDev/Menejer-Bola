@@ -537,7 +537,7 @@ Setiap tahap harus bisa ditonton dan terasa benar sebelum lanjut ke tahap beriku
    - sebelumnya latihan memang berjalan tapi tak terlihat (perkembangan bulanan, kondisi pulih sekaligus saat babak ditutup)
    - `training.load` 0–100 (kelipatan 5) menggantikan 3 intensitas (intensitas tetap diturunkan dari beban untuk jalur lama: <45 ringan, <75 normal, sisanya berat; simpanan lama: ringan 35 / normal 60 / berat 85). Slider di panel hari & tab Skuad
    - `planDay`: hari non-laga dibagi tepat sesuai persen lewat akumulator (60% → 3 dari 5), hari sesi taktik selalu latihan (kecuali 0%), sehari setelah laga selalu pemulihan
-   - hari latihan: kondisi +1, cedera latihan 0,2%/pemain, perkembangan ditabung (`trainDay`, player.prog 0–1, awal disebar menurut uid) — tiap ≥1 satu stat naik (acak sebanding peluang, fokus lebih sering); hari istirahat/pemulihan: kondisi +15. Bagian bulanan tinggal 30% (pengalaman laga), 70% dari hari latihan (0,7/12,7 per hari latihan, diukur ±12,7 hari latihan/bulan pada 60%)
+   - hari latihan (17 Nov, historis): kondisi +1, cedera latihan 0,2%/pemain, perkembangan ditabung (`trainDay`, player.prog 0–1, awal disebar menurut uid) — tiap ≥1 satu stat naik (acak sebanding peluang, fokus lebih sering); hari istirahat/pemulihan: kondisi +15. Bagian bulanan tinggal 30% (pengalaman laga), 70% dari hari latihan (0,7/12,7 per hari latihan, diukur ±12,7 hari latihan/bulan pada 60%)
    - catatan harian: "🏃 Latihan 80% · perkembangan tim +0.2: Tanjung visi → 16" / "😴 Istirahat"; di tab Skuad "📈 46%" = kemajuan menuju +1 berikutnya
    - ukuran (1 musim, laga mengurangi kondisi inti 30): 0% → pemain ≤24 +0,22 overall, kondisi saat laga 100, 0 cedera latihan; 60% → +0,44–0,49, kondisi 99, 2 cedera (setara sistem lama +0,42); 85% → +0,62, kondisi 75, 8 cedera; 100% → +0,67–0,80, kondisi 50, 10–11 cedera. Satu benih — angka kasar
 
@@ -589,3 +589,7 @@ Sebelum menambah sesuatu, tanyakan:
 Kalau jawaban 1–3 "tidak" atau jawaban 4 "ya", tunda idenya dan catat di bagian 7 atau daftar ide terpisah.
 
 Pengingat: setelah prototipe berjalan, **menonton dan menyetel angka lebih berharga daripada menambah sistem baru.**
+
+
+### 13 Des 2026 — penyesuaian pemulihan antarlaga
+Skema C (moderat) disetujui pengguna: hari latihan +5 poin kondisi, istirahat +15, pemulihan sehari setelah laga +20, hari laga +0. Batas kondisi 100. Pemain absen saat hari latihan mendapat pemulihan istirahat, seperti sebelumnya. Kelelahan terbawa 60%, pengurasan tenaga dalam pertandingan, jadwal latihan taktik, perkembangan stat dan risiko cedera tidak diubah. Tes regresi memeriksa nilai pemulihan dan jalur karier aktual pada porsi latihan 0/60/100%.

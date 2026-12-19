@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../i18n.js';
 
 // Panduan awal & tombol masukan (15 Nov, rencana uji ke 5–10 orang; masukan lewat komentar itch).
@@ -73,12 +73,41 @@ export function useGuide() {
 
 export default function Guide({ onClose }) {
   const [i, setI] = useState(0);
+  const dialogRef = useRef(null);
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const previous = document.activeElement;
+    const next = () => dialog.querySelector('.guide-actions .break-button');
+    const focusable = () => [...dialog.querySelectorAll('a[href], button:not([disabled]), [tabindex="0"]')].filter((el) => el.getClientRects().length);
+    const keepFocus = (event) => {
+      if (!dialog.contains(event.target)) next()?.focus({ preventScroll: true });
+    };
+    const trap = (event) => {
+      if (event.key !== 'Tab') return;
+      const controls = focusable();
+      if (!controls.length) { event.preventDefault(); dialog.focus(); return; }
+      const first = controls[0], last = controls[controls.length - 1];
+      if (!dialog.contains(document.activeElement) || (event.shiftKey && document.activeElement === first) || (!event.shiftKey && document.activeElement === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    };
+    next()?.focus({ preventScroll: true });
+    document.addEventListener('focusin', keepFocus);
+    document.addEventListener('keydown', trap);
+    return () => {
+      document.removeEventListener('focusin', keepFocus);
+      document.removeEventListener('keydown', trap);
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, []);
   if (i < 0 || i >= STEPS.length) throw new RangeError(`Guide: langkah ${i} di luar 0–${STEPS.length - 1}`);
   const step = STEPS[i];
   const last = i === STEPS.length - 1;
   const url = feedbackUrl();
   return (
-    <div className="guide-backdrop" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+    <div ref={dialogRef} className="guide-backdrop" role="dialog" aria-modal="true" aria-labelledby="guide-title" tabIndex={-1}>
       <div className="guide-card">
         <p className="guide-count">
           {i + 1} / {STEPS.length}
@@ -101,7 +130,7 @@ export default function Guide({ onClose }) {
               {t('Kembali')}
             </button>
           )}
-          <button type="button" className="break-button" autoFocus onClick={() => (last ? onClose() : setI(i + 1))}>
+          <button type="button" className="break-button" onClick={() => (last ? onClose() : setI(i + 1))}>
             {last ? t('Mulai main') : t('Lanjut')}
           </button>
         </div>

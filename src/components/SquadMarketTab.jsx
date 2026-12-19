@@ -164,7 +164,7 @@ export default function SquadMarketTab({ league, onChange, locked, part = 'squad
             </div>
             <TrainingLoad league={league} onChange={onChange} locked={locked} />
             {league.career && <TacticDays league={league} onChange={onChange} locked={locked} />}
-            <p className="tac-note">{t('Hari latihan: stat berkembang (fokus mempercepat stat terkait), kondisi hanya pulih +1%, ada risiko cedera. Hari istirahat: kondisi pulih +15%. Sehari setelah laga selalu pemulihan. Pemain inti berkembang lebih cepat dari cadangan; mulai usia 30 stat fisik menurun.')}</p>
+            <p className="tac-note">{t('Hari latihan: stat berkembang (fokus mempercepat stat terkait), kondisi pulih 5 poin, ada risiko cedera. Hari istirahat: kondisi pulih 15 poin. Sehari setelah laga selalu pemulihan 20 poin. Pemain inti berkembang lebih cepat dari cadangan; mulai usia 30 stat fisik menurun.')}</p>
           </div>
           {tired.length > 0 && (
             <div className="zone-notice tired-row">

@@ -25,7 +25,7 @@
 import { createRng } from './rng.js';
 import { defaultLogo } from './logo.js';
 import { roundDate, koWinner } from './calendar.js';
-import { DEV, DAILY, trainDay, loadOfIntensity } from './development.js';
+import { DEV, DAILY, trainDay, loadOfIntensity, recoverDaily } from './development.js';
 import { FAMILIARITY, learnRate, iqOf, TEMPLATE_KEYS } from './tacticTemplates.js';
 import { rollSeverity } from './injury.js';
 import { MASTERY } from './simulation.js';
@@ -491,8 +491,9 @@ export function advanceDay(league) {
     let teamGain = 0;
     players = players.map((p) => {
       const fit = p.fit ?? 100;
-      if (kind !== 'latihan' || p.absence) return kind === 'laga' ? p : { ...p, fit: Math.min(100, fit + DAILY.recoverRest) };
-      let q = { ...p, fit: Math.min(100, fit + DAILY.recoverTraining) };
+      if (kind === 'laga') return p;
+      let q = { ...p, fit: recoverDaily(fit, kind, Boolean(p.absence)) };
+      if (kind !== 'latihan' || p.absence) return q;
       if (Number.isInteger(q.age)) {
         const r = trainDay(q, rng, { starter: xi.has(p.uid), training: l.training, growthScale: DAILY.perTrainingDay });
         for (const u of r.ups) ups.push({ name: p.shortName ?? p.fullName, stat: u.stat, to: u.to });

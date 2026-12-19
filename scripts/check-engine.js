@@ -15,7 +15,7 @@ import { matchInjuries } from '../src/engine/injury.js';
 import { koWinner, roundDates } from '../src/engine/calendar.js';
 import { matchRatings } from '../src/engine/playerStats.js';
 import { TEMPLATE_KEYS, templateErrors, templateComplexity, templateBase, templateDetails, complexityOf, effectiveUnderstanding, rankTemplates, weakSpots, fitDetail, bestRoleFor, betterTemplatesFor } from '../src/engine/tacticTemplates.js';
-import { recover, developMonth, overall, retireChance, potentialRange, toStars } from '../src/engine/development.js';
+import { recover, recoverDaily, developMonth, overall, retireChance, potentialRange, toStars } from '../src/engine/development.js';
 import { AMATEUR_IDS } from '../src/engine/clubs.js';
 import { marketRows, weakestStarters, squadCounts, strengths, BLOCK } from '../src/engine/market.js';
 import { TICK_RATE, HALF_TICKS } from '../src/engine/constants.js';
@@ -1355,6 +1355,46 @@ console.log('Uji skema = latihan (16 Nov)');
   try { CAR.saveLabResult(l, 'k2', { rows: [], started: 1, completed: 2 }); } catch { th2 = true; }
   if (!th2) e3.push('hasil mustahil diterima');
   check('uji cepat: hasil tersimpan, hasil mustahil ditolak', e3);
+}
+
+console.log('Pemulihan moderat antarlaga (13 Des)');
+{
+  const errors = [];
+  for (const [kind, absent, expected] of [
+    ['latihan', false, 65], ['latihan', true, 75], ['istirahat', false, 75],
+    ['pemulihan', false, 80], ['pemulihan', true, 80], ['laga', false, 60],
+  ]) {
+    if (recoverDaily(60, kind, absent) !== expected) errors.push(kind + ': pemulihan salah');
+    if (recoverDaily(98, kind, absent) > 100) errors.push(kind + ': kondisi melebihi 100');
+  }
+  const end = carriedFit(100, 0.32);
+  const weekly = ['pemulihan', 'latihan', 'latihan', 'istirahat', 'latihan', 'istirahat'].reduce((fit, kind) => recoverDaily(fit, kind), end);
+  const congested = ['pemulihan', 'latihan'].reduce((fit, kind) => recoverDaily(fit, kind), end);
+  if (end !== 59 || weekly !== 100 || congested !== 84) errors.push('keseimbangan jadwal salah');
+  let invalid = false;
+  try { recoverDaily(60, 'invalid'); } catch { invalid = true; }
+  if (!invalid) errors.push('jenis hari tidak valid diterima');
+  check('pemulihan: latihan +5, istirahat +15, pascalaga +20, batas 100 dan jadwal padat', errors);
+  // Integrasi jalur karier nyata: setiap perubahan fit sesuai jenis hari, termasuk hari laga.
+  const integration = [];
+  for (const load of [0, 60, 100]) {
+    let l = CAR.withCareer(setTraining(createLeague(41), { load }));
+    let kinds = new Set();
+    for (let i = 0; i < 20 && !seasonOver(l) && !l.career.pending; i += 1) {
+      if (CAR.isMatchDay(l)) { l = CAR.closeUserRound(l, 1, 1); continue; }
+      l = { ...l, clubs: l.clubs.map(c => c.id === l.userClubId ? { ...c, players: c.players.map(p => ({ ...p, fit: 60 })) } : c) };
+      const next = CAR.advanceDay(l).league;
+      const kind = next.career.todayKind;
+      kinds.add(kind);
+      for (const p of clubById(next, next.userClubId).players) {
+        const expected = recoverDaily(60, kind, Boolean(p.absence));
+        if (p.fit !== expected) integration.push(load + '% ' + kind + ': ' + p.fit + ' != ' + expected);
+      }
+      l = next;
+    }
+    if (!kinds.has('pemulihan') || !kinds.has(load === 0 ? 'istirahat' : 'latihan')) integration.push(load + '%: cakupan jenis hari tidak lengkap');
+  }
+  check('karier aktual: pemulihan sesuai hari pada beban 0/60/100%', integration.slice(0, 8));
 }
 
 console.log('Porsi latihan & istirahat harian (17 Nov)');

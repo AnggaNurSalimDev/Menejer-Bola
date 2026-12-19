@@ -1,0 +1,28 @@
+name: Itch HTML5 build
+on:
+  push:
+    branches: [ui/mobile-step-1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build -- --base=./
+      - name: Check HTML5 entry point
+        run: test -f dist/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Menejer-Bola-itch-html5
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14

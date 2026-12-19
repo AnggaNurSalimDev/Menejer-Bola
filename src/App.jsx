@@ -41,6 +41,12 @@ const SUB_NOTICE_TICKS = 50;
 const TABS = ['league', 'match', 'team', 'subs', 'squad', 'market'];
 const LEAGUE_ONLY_TABS = new Set(['league', 'squad', 'market']);
 const TAB_LABEL = { league: tk('Kompetisi'), match: tk('Pertandingan'), team: tk('Taktik'), subs: tk('Pergantian'), squad: tk('Skuad'), market: tk('Bursa') };
+const NAV_GROUPS = [
+  { id: 'career', label: TAB_LABEL.league, tabs: ['league'] },
+  { id: 'match', label: tk('Laga'), tabs: ['match', 'subs'] },
+  { id: 'squad', label: tk('Tim'), tabs: ['squad', 'market'] },
+  { id: 'tactics', label: TAB_LABEL.team, tabs: ['team'] },
+];
 
 // Gaya lawan (7 Nov): pilihan pengguna disimpan di perangkat; "acak" ditentukan dari seed laga
 // (seed sama → gaya sama, jadi ?seed=… tetap memutar ulang laga yang sama).
@@ -142,6 +148,7 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
   const [league, setLeagueState] = useState(() => atRest(initialLeague));
   const [leagueNotice, setLeagueNotice] = useState(null);
   const [confirmExit, setConfirmExit] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // Template yang sedang dibuka di panel (pratinjau kecocokan di tab Skuad/Bursa), null = template aktif.
   const [previewTemplate, setPreviewTemplate] = useState(null);
   const leagueRef = useRef(league);
@@ -161,6 +168,17 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
   const tabRef = useRef(tab);
   tabRef.current = tab;
   const guide = useGuide();
+  const navGroups = NAV_GROUPS.filter((group) => group.tabs.some((k) => initialLeague || !LEAGUE_ONLY_TABS.has(k)));
+  const activeGroup = navGroups.find((group) => group.tabs.includes(tab));
+  useEffect(() => {
+    if (guide.open) return;
+    window.scrollTo(0, 0);
+    document.querySelector('.app')?.scrollTo(0, 0);
+    if (tab === 'league') {
+      const action = document.querySelector('.day-panel .day-actions button:not([disabled])');
+      action?.focus({ preventScroll: true });
+    }
+  }, [guide.open, tab]);
   const subToastRef = useRef(null);
   const scriptChipRef = useRef(null);
   // Komentator & penonton (16 Nov): selisih state antar-bingkai → kalimat, sorak, peluit.
@@ -260,7 +278,7 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
 
   // Laga liga dianggap berjalan sejak mulai diputar (atau sudah lewat menit 0) sampai peluit akhir.
   // Laga liga baru bisa dimulai di hari laganya (atau sudah berjalan).
-  const notMatchDay = Boolean(leagueMatch) && league && !isMatchDay(league) && simulation.getState().tick === 0 && breakState?.period !== 'fulltime';
+  const notMatchDay = Boolean(leagueMatch && league && !isMatchDay(league) && !running && simulation.getState().tick === 0 && breakState?.period !== 'fulltime');
   const leagueInProgress = Boolean(leagueMatch) && breakState?.period !== 'fulltime' && (running || simulation.getState().tick > 0);
 
   // Skuad liga berubah sebelum kick-off → bangun ulang laga liga dengan susunan baru.
@@ -789,21 +807,29 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
 
       {/* Satu baris (14 Nov): tab di kiri, menu/manajer/bahasa di kanan — hemat satu baris layar. */}
       <div className="tabs-bar">
-        <nav className="tabs" role="tablist" aria-label={t('Tampilan')}>
-          {TABS.filter((k) => league || !LEAGUE_ONLY_TABS.has(k)).map((k) => (
+        <nav className="tabs grouped-tabs" aria-label={t('Tampilan')}>
+          {navGroups.map((group) => (
             <button
-              key={k}
+              key={group.id}
               type="button"
-              role="tab"
-              aria-selected={tab === k}
-              className={tab === k ? 'is-active' : undefined}
-              onClick={() => openTab(k)}
+              aria-pressed={activeGroup?.id === group.id}
+              className={activeGroup?.id === group.id ? 'is-active' : undefined}
+              onClick={() => openTab(group.tabs.includes(tab) ? tab : group.tabs[0])}
             >
-              {t(TAB_LABEL[k])}
+              {t(group.label)}
             </button>
           ))}
         </nav>
-        <div className="lang-switch" role="group" aria-label="Bahasa / Language">
+        <button
+          type="button"
+          className="mobile-menu-toggle"
+          aria-expanded={mobileMenuOpen}
+          aria-controls="game-menu"
+          onClick={() => setMobileMenuOpen((open) => !open)}
+        >
+          ☰ {t('Menu')}
+        </button>
+        <div id="game-menu" className={`lang-switch${mobileMenuOpen ? ' is-open' : ''}`} role="group" aria-label={t('Menu')}>
           {confirmExit ? (
             <span className="exit-confirm">
               {t('Laga liga belum selesai — keluar akan mengulang laga pekan ini.')}{' '}
@@ -815,7 +841,12 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
               </button>
             </span>
           ) : (
-            <button type="button" className="menu-link" onClick={() => (leagueInProgress ? setConfirmExit(true) : onExitToMenu())}>
+            <button type="button" className="menu-link" onClick={() => {
+              if (leagueInProgress) {
+                setMobileMenuOpen(true);
+                setConfirmExit(true);
+              } else onExitToMenu();
+            }}>
               ☰ {t('Menu utama')}
             </button>
           )}
@@ -836,6 +867,22 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
           ))}
         </div>
       </div>
+
+      {activeGroup?.tabs.length > 1 && (
+        <nav className="context-tabs" aria-label={t(activeGroup.label)}>
+          {activeGroup.tabs.map((k) => (
+            <button key={k} type="button" aria-pressed={tab === k} className={tab === k ? 'is-active' : undefined} onClick={() => openTab(k)}>
+              {t(TAB_LABEL[k])}
+            </button>
+          ))}
+        </nav>
+      )}
+      {!notMatchDay && activeGroup?.id !== 'match' && (running || leagueInProgress || breakState?.period === 'halftime') && (
+        <div className="context-tabs quick-match-actions">
+          <button type="button" onClick={() => openTab('match')}>{t(TAB_LABEL.match)}</button>
+          <button type="button" onClick={() => openTab('subs')}>{t(TAB_LABEL.subs)}</button>
+        </div>
+      )}
 
       <div ref={whistleRef} className="whistle-banner" hidden aria-live="polite" />
       <div ref={subToastRef} className="sub-toast" hidden aria-live="polite" />
@@ -944,43 +991,47 @@ export default function App({ initialLeague, onSaveLeague, onExitToMenu, lang, o
         </section>
       </div>
 
-      <div className="controls">
-        <button type="button" disabled={notMatchDay} title={notMatchDay ? t('Belum hari laga — majukan hari di tab Kompetisi') : undefined} onClick={() => setRunning((r) => !r)}>
-          {running ? t('Jeda') : t('Lanjut')}
-        </button>
-        {notMatchDay && <small className="sub-warn">{t('Belum hari laga — majukan hari di tab Kompetisi')}</small>}
-        <div className="speed-group" role="group" aria-label={t('Kecepatan')}>
-          {SPEEDS.map((s) => (
-            <button key={s} type="button" className={s === speed ? 'is-active' : undefined} onClick={() => setSpeed(s)}>
-              {s}×
-            </button>
-          ))}
-        </div>
-        {recordMode && (
-          <RecordControls
-            log={recLogRef.current}
-            meta={() => {
-              const st = simulation.getState();
-              return {
-                seed: matchSeed,
-                timKandang: home.name,
-                timTandang: away.name,
-                formasi: { kandang: st.teams[home.id]?.activeTactics?.formation ?? home.formation ?? null, tandang: st.teams[away.id]?.activeTactics?.formation ?? away.formation ?? null },
-                gayaLawan: awayStyle ? t(CLUB_STYLES[awayStyle]?.label ?? awayStyle) : null,
-                tanggalRekam: new Date().toISOString(),
-                versiGame: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev',
-                jenisLaga: leagueMatch ? leagueMatch.label : t('Persahabatan'),
-              };
-            }}
-          />
-        )}
-        {!leagueMatch && (
-          <button type="button" onClick={restart}>
-            {t('Ulang (seed baru)')}
+      {notMatchDay && tab === 'match' && (
+        <p className="match-day-notice" role="status">{t('Belum hari laga — majukan hari di tab Kompetisi')}</p>
+      )}
+      {!notMatchDay && (
+        <div className="controls">
+          <button type="button" onClick={() => setRunning((r) => !r)}>
+            {running ? t('Jeda') : t('Lanjut')}
           </button>
-        )}
-        <span className="stage-note">Seed: {matchSeed}</span>
-      </div>
+          <div className="speed-group" role="group" aria-label={t('Kecepatan')}>
+            {SPEEDS.map((s) => (
+              <button key={s} type="button" className={s === speed ? 'is-active' : undefined} onClick={() => setSpeed(s)}>
+                {s}×
+              </button>
+            ))}
+          </div>
+          {recordMode && (
+            <RecordControls
+              log={recLogRef.current}
+              meta={() => {
+                const st = simulation.getState();
+                return {
+                  seed: matchSeed,
+                  timKandang: home.name,
+                  timTandang: away.name,
+                  formasi: { kandang: st.teams[home.id]?.activeTactics?.formation ?? home.formation ?? null, tandang: st.teams[away.id]?.activeTactics?.formation ?? away.formation ?? null },
+                  gayaLawan: awayStyle ? t(CLUB_STYLES[awayStyle]?.label ?? awayStyle) : null,
+                  tanggalRekam: new Date().toISOString(),
+                  versiGame: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev',
+                  jenisLaga: leagueMatch ? leagueMatch.label : t('Persahabatan'),
+                };
+              }}
+            />
+          )}
+          {!leagueMatch && (
+            <button type="button" onClick={restart}>
+              {t('Ulang (seed baru)')}
+            </button>
+          )}
+          <span className="stage-note">Seed: {matchSeed}</span>
+        </div>
+      )}
     </main>
   );
 }
@@ -1070,7 +1121,7 @@ function TeamLabel({ team, align, mentalityRef, formationRef, logo, venue = null
   return (
     <div className={`team-label team-label--${align}`}>
       {logo ? <ClubLogo logo={logo} size={22} title={team.name} /> : <span className="team-swatch" style={{ background: team.colors.shirt }} />}
-      <span className="team-name">{team.name}</span>
+      <span className="team-name" title={team.name}>{team.name}</span>
       {venue && <span className="team-venue">{venue}</span>}
       <span ref={formationRef} className="team-formation">
         {team.formation}

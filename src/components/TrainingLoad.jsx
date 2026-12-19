@@ -4,7 +4,7 @@ import { LOAD_STEP, DAILY } from '../engine/development.js';
 import { t } from '../i18n.js';
 
 // Porsi latihan vs istirahat (17 Nov, permintaan pengguna). Hari non-laga dibagi tepat sesuai persen:
-// 60% → 3 dari 5 hari latihan. Hari latihan: stat berkembang, kondisi hampir tidak pulih, risiko cedera.
+// 60% → 3 dari 5 hari latihan. Hari latihan: stat berkembang, kondisi pulih 5 poin, risiko cedera.
 // Hari istirahat: kondisi pulih banyak, stat tidak berkembang.
 //
 //   0% ─────── 60% ─────── 100%
@@ -13,7 +13,7 @@ import { t } from '../i18n.js';
 
 export const loadEffectText = (load) => {
   const growth = Math.round((DAILY.monthlyShare + (1 - DAILY.monthlyShare) * (load / 60)) * 100);
-  const tone = load <= 30 ? t('pemain segar, berkembang lambat') : load <= 70 ? t('seimbang') : load <= 85 ? t('cepat berkembang, mulai lelah di jadwal padat') : t('paling cepat berkembang, kondisi turun terus & cedera lebih sering');
+  const tone = load <= 30 ? t('pemain segar, berkembang lambat') : load <= 70 ? t('seimbang') : load <= 85 ? t('cepat berkembang, mulai lelah di jadwal padat') : t('paling cepat berkembang, risiko lelah saat jadwal padat & cedera lebih sering');
   return t('perkembangan ±{g}% dari normal · {tone}', { g: growth, tone });
 };
 
