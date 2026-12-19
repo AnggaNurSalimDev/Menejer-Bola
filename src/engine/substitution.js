@@ -22,7 +22,8 @@ export const SUBS = Object.freeze({
   max: 5,
   aiFromMinute: 55,
   aiEnergyBelow: 0.62, // AI mengganti pemain lapangan dengan tenaga di bawah ini
-  aiMaxPerStop: 1, // AI paling banyak satu pergantian per bola mati
+  maxWindows: 3, // jeda babak tidak memakai kesempatan
+  aiMaxPerStop: 2, // kelompokkan pergantian saat bola mati
   noticeTicks: 60, // pemberitahuan di layar (6 dtk)
 });
 
@@ -49,6 +50,7 @@ export function substitutionErrors(state, teamId, outId, inId) {
   if (out && out.role === 'GK' && team.bench.find((p) => p.id === inId)?.role !== 'GK') {
     errors.push('kiper hanya bisa diganti kiper');
   }
+  if (state.period === 'second' && !hasSubWindow(state, team)) errors.push('kesempatan pergantian habis (maksimal 3 di luar jeda babak)');
   if (state.period === 'fulltime') errors.push('pertandingan sudah selesai');
   return errors;
 }
@@ -82,6 +84,12 @@ export function entrySpot() {
 // dibatalkan dan dicatat di pemberitahuan.
 // onlyOutIds (14 Nov): bila diisi, hanya antrean yang pemain keluarnya ada di set ini yang dijalankan
 // (pergantian pemain cedera di babak 1); sisanya tetap mengantre.
+// Semua pergantian dalam satu penghentian permainan berbagi kesempatan.
+const stoppageKey = (state) => state.pauseTicks > 0 ? state.tick - state.pauseElapsed : state.tick;
+export const hasSubWindow = (state, team) => state.period === 'halftime' ||
+  (team.subWindowsUsed ?? 0) < SUBS.maxWindows ||
+  (state.pauseTicks > 0 && team.lastSubWindow === stoppageKey(state));
+
 export function applySubstitutions(state, tick, placeAt = () => entrySpot(), onlyOutIds = null) {
   let players = state.players;
   let subbedOff = state.subbedOff ?? [];
@@ -97,10 +105,12 @@ export function applySubstitutions(state, tick, placeAt = () => entrySpot(), onl
     changed = true;
     let bench = team.bench;
     let subsUsed = team.subsUsed;
+    const window = stoppageKey(state);
+    const allowed = hasSubWindow(state, team);
     for (const q of due) {
       const out = players.find((p) => p.id === q.outId);
       const incoming = bench.find((p) => p.id === q.inId);
-      if (!out || !incoming || subsUsed >= SUBS.max) {
+      if (!allowed || !out || !incoming || subsUsed >= SUBS.max) {
         notices.push({ tick, teamId, outId: q.outId, inId: q.inId, status: 'dibatalkan' });
         continue;
       }
@@ -171,16 +181,18 @@ export function applySubstitutions(state, tick, placeAt = () => entrySpot(), onl
       if (baseTactics) baseTactics = transferLaneInstruction(baseTactics, n.outId, n.inId);
       if (activeTactics) activeTactics = transferLaneInstruction(activeTactics, n.outId, n.inId);
     }
-    teams[teamId] = { ...team, bench, subsUsed, subQueue: waiting, tactics, baseTactics, activeTactics };
+    const newWindow = subsUsed > team.subsUsed && state.period !== 'halftime' && team.lastSubWindow !== window;
+    teams[teamId] = { ...team, bench, subsUsed, subWindowsUsed: (team.subWindowsUsed ?? 0) + Number(newWindow),
+      lastSubWindow: newWindow ? window : team.lastSubWindow, subQueue: waiting, tactics, baseTactics, activeTactics };
   }
   if (!changed) return state;
   return { ...state, players, subbedOff, teams, stats, subNotices: notices.filter((n) => tick - n.tick <= SUBS.noticeTicks) };
 }
 
-// AI pelatih: antrikan pergantian untuk pemain lapangan paling lelah (satu per bola mati).
+// AI pelatih: antrikan pemain lapangan paling lelah, maksimal dua per bola mati.
 export function aiSubstitutions(state, teamId, minute) {
   const team = state.teams[teamId];
-  if (minute < SUBS.aiFromMinute || team.subsUsed + team.subQueue.length >= SUBS.max) return state;
+  if (!hasSubWindow(state, team) || minute < SUBS.aiFromMinute || team.subsUsed + team.subQueue.length >= SUBS.max) return state;
   const tired = state.players
     .filter((p) => p.teamId === teamId && p.role !== 'GK' && !team.subQueue.some((q) => q.outId === p.id))
     .filter((p) => p.condition.energy < SUBS.aiEnergyBelow)
@@ -207,6 +219,7 @@ export function validateSubstitutions(state) {
       continue;
     }
     if (!(team.subsUsed >= 0 && team.subsUsed <= SUBS.max)) errors.push(`tim ${teamId}: pergantian ${team.subsUsed} di luar 0–${SUBS.max}`);
+    if (!Number.isInteger(team.subWindowsUsed ?? 0) || (team.subWindowsUsed ?? 0) < 0 || (team.subWindowsUsed ?? 0) > SUBS.maxWindows) errors.push(`tim ${teamId}: kesempatan pergantian di luar batas`);
     if (team.subsUsed + team.subQueue.length > SUBS.max) errors.push(`tim ${teamId}: antrian melebihi jatah`);
     if (state.stats && state.stats.subs[teamId] !== team.subsUsed) errors.push(`tim ${teamId}: statistik pergantian tidak cocok`);
     const offCount = (state.subbedOff ?? []).filter((p) => p.teamId === teamId).length;

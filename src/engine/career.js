@@ -44,6 +44,7 @@ import {
   clubStrength,
   leagueErrors,
   withAbsence,
+  refreshAbsence,
   injuryWeeks,
   starterPlayers,
   wageBill,
@@ -462,7 +463,7 @@ export function advanceDay(league) {
   const rng = dayRng(l, day);
   const events = [];
   const user = clubById(l, l.userClubId);
-  let players = user.players;
+  let players = user.players.map((p) => refreshAbsence(p, day));
   const news = [];
   // Absen harian: sakit & izin tiap hari, cedera latihan hanya hari latihan.
   if (kind !== 'laga') {
@@ -478,7 +479,7 @@ export function advanceDay(league) {
         out = ['cedera', injuryWeeks(sev, rng), `latihan-${sev}`];
       }
       if (!out) return p;
-      const q = withAbsence(p, out[0], out[1], out[2]);
+      const q = withAbsence(p, out[0], out[1], out[2], day);
       events.push({ day, type: out[0], uid: p.uid, name: p.fullName, weeks: out[1], detail: out[2] });
       news.push({ week: l.week, uid: p.uid, name: p.fullName, type: out[0], weeks: out[1], detail: out[2] });
       return q;

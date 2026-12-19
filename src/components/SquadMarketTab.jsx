@@ -70,7 +70,7 @@ function PlayerMeta({ league, p, withStats = true, fitKey = null, reference = nu
       {line && line.apps > 0 && (
         <small>
           {' '}
-          · {t('{n} laga', { n: line.apps })} · ⚽ {line.goals} · 🅰️ {line.assists} · ⭐ {line.rating.toFixed(1)}
+          · {t('{n} laga', { n: line.apps })} · ⚽ {line.goals} · 🅰️ {line.assists} · ⭐ {line.rating?.toFixed(1) ?? '—'}
         </small>
       )}
     </span>

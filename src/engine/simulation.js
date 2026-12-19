@@ -163,6 +163,7 @@ import {
   applySubstitutions,
   aiSubstitutions,
   substitutionErrors,
+  hasSubWindow,
   roleLine,
 } from './substitution.js';
 import { scuffleTargets, scuffleRefereeSpot, protestTarget, assignScuffleStyles, SCUFFLE_MOVE, PROTEST_MOVE } from './scuffle.js';
@@ -1574,6 +1575,18 @@ export function createSimulation(home, away, seed, options = {}) {
     state = { ...state, ...out, sentOff: out.sentOff.map((p) => ({ ...p, walking: false })), stats };
   }
 
+  state = finishAbandoned(state);
+
+  // Aturan permainan: tim yang kurang dari tujuh pemain tidak dapat melanjutkan.
+  // Hasil administratif terpisah dari statistik gol yang benar-benar terjadi.
+  function finishAbandoned(s) {
+    const short = teamIds.filter((id) => s.players.filter((p) => p.teamId === id).length < SENDOFF.minPlayers);
+    if (!short.length || s.abandonment) return s;
+    const resultGoals = Object.fromEntries(teamIds.map((id) => [id, short.includes(id) ? 0 : 3]));
+    return { ...s, period: 'fulltime', pauseTicks: 0, pauseReason: null, pauseElapsed: 0, incident: null,
+      abandonment: { teams: short, reason: 'minPlayers', resultGoals, clock: gameClock(s) } };
+  }
+
   // Hakim garis menilai posisi offside saat seorang pemain memainkan bola.
   // exempt: bola mati yang dibebaskan dari offside (pojok, lemparan, tendangan gawang).
   function markPlay(b, kicker, positions, exempt, officials) {
@@ -1644,7 +1657,10 @@ export function createSimulation(home, away, seed, options = {}) {
     if (prev.period !== 'second' && prev.period !== 'first') return prev;
     let next = prev;
     if (prev.pauseElapsed === 0) {
-      for (const id of teamIds) next = handleInjured(next, id, tick, aiTeams.has(id));
+      for (const id of teamIds) {
+        next = handleInjured(next, id, tick, aiTeams.has(id));
+        if (next.abandonment) return next;
+      }
       if (prev.period === 'second') {
         const minute = gameClock(next).minute;
         for (const id of teamIds) if (aiTeams.has(id)) next = aiSubstitutions(next, id, minute);
@@ -1669,14 +1685,18 @@ export function createSimulation(home, away, seed, options = {}) {
   // diganti otomatis; tanpa jatah/cadangan sah → keluar tanpa pengganti.
   function handleInjured(state0, teamId, tick, isAi) {
     let next = state0;
-    const hurt = next.players.filter((p) => p.teamId === teamId && p.injury && !next.teams[teamId].subQueue.some((q) => q.outId === p.id));
+    const hurt = next.players.filter((p) => p.teamId === teamId && p.injury && (!next.teams[teamId].subQueue.some((q) => q.outId === p.id) || !hasSubWindow(next, next.teams[teamId])));
     for (const p of hurt) {
       if (!isAi && tick - p.injury.tick < INJURY.userGraceTicks) continue;
+      if (!hasSubWindow(next, next.teams[teamId])) {
+        const index = next.teams[teamId].subQueue.findIndex((q) => q.outId === p.id);
+        if (index >= 0) next = cancelSub(next, teamId, index);
+      }
       const team = next.teams[teamId];
       const free = team.bench.filter((b) => !team.subQueue.some((q) => q.inId === b.id));
       const pool = p.role === 'GK' ? free.filter((b) => b.role === 'GK') : free.filter((b) => b.role !== 'GK');
       const pick = pool.find((b) => roleLine(b.role) === roleLine(p.role)) ?? pool[0];
-      if (pick && substitutionErrors(next, teamId, p.id, pick.id).length === 0) {
+      if (pick && hasSubWindow(next, team) && substitutionErrors(next, teamId, p.id, pick.id).length === 0) {
         next = queueSub(next, teamId, p.id, pick.id);
         continue;
       }
@@ -1685,20 +1705,23 @@ export function createSimulation(home, away, seed, options = {}) {
       let ball = next.ball;
       if (ball.ownerId === p.id) {
         const mate = players.filter((q) => q.teamId === teamId && q.role !== 'GK').sort((a, b) => distance(a, ball) - distance(b, ball) || a.id.localeCompare(b.id))[0];
-        ball = { ...ball, ownerId: mate.id };
+        ball = { ...ball, ownerId: mate?.id ?? null };
       }
       let incident = next.incident;
       if (incident?.takerId === p.id) {
         const mate = players.filter((q) => q.teamId === teamId && q.role !== 'GK').sort((a, b) => distance(a, ball) - distance(b, ball) || a.id.localeCompare(b.id))[0];
-        incident = { ...incident, takerId: mate.id };
+        incident = { ...incident, takerId: mate?.id ?? null };
       }
-      next = { ...next, players, sentOff: out.sentOff, ball, incident };
+      next = finishAbandoned({ ...next, players, sentOff: out.sentOff, ball, incident });
+      if (next.abandonment) return next;
     }
     return next;
   }
 
   function stepPause(prevRaw, tick, stats) {
-    const prev = settleShapesAtStoppage(substituteAtStoppage(prevRaw, tick));
+    const substituted = substituteAtStoppage(prevRaw, tick);
+    if (substituted.abandonment) return { ...substituted, tick };
+    const prev = settleShapesAtStoppage(substituted);
     stats = { ...stats, subs: { ...prev.stats.subs } };
     const reason = prev.pauseReason;
     const incident = prev.incident;
@@ -3063,15 +3086,15 @@ export function createSimulation(home, away, seed, options = {}) {
         const next = finalPlayers
           .filter((p) => p.teamId === teamId && p.role !== 'GK')
           .sort((a, b) => distance(a, ball) - distance(b, ball) || a.id.localeCompare(b.id))[0];
-        ball = { ...ball, ownerId: next.id };
-        if (pause.incident?.takerId && sendOffs.has(pause.incident.takerId)) pause = { ...pause, incident: { ...pause.incident, takerId: next.id } };
+        ball = { ...ball, ownerId: next?.id ?? null };
+        if (pause.incident?.takerId && sendOffs.has(pause.incident.takerId)) pause = { ...pause, incident: { ...pause.incident, takerId: next?.id ?? null } };
       }
       if (pause.incident?.takerId && sendOffs.has(pause.incident.takerId)) {
         const teamId = ball.restartTeamId;
         const next = finalPlayers
           .filter((p) => p.teamId === teamId && p.role !== 'GK')
           .sort((a, b) => distance(a, ball) - distance(b, ball) || a.id.localeCompare(b.id))[0];
-        pause = { ...pause, incident: { ...pause.incident, takerId: next.id } };
+        pause = { ...pause, incident: { ...pause.incident, takerId: next?.id ?? null } };
       }
       whistle = whistle ? { ...whistle, sentOff: [...sendOffs.keys()] } : whistle;
     }
@@ -3110,6 +3133,7 @@ export function createSimulation(home, away, seed, options = {}) {
       lastPass,
       possessionTeamId: nowPoss ?? prev.possessionTeamId ?? null,
     };
+    state = finishAbandoned(state);
     return state;
   }
 
@@ -3120,7 +3144,7 @@ export function createSimulation(home, away, seed, options = {}) {
     // Jam berhenti selama persiapan kick-off (awal babak & setelah gol).
     const wasPaused = state.pauseTicks > 0;
     advance();
-    if (wasPaused) return state;
+    if (wasPaused || state.period === 'fulltime') return state;
     const periodTick = state.periodTick + 1;
     if (periodTick < HALF_TICKS) {
       state = { ...state, periodTick };
