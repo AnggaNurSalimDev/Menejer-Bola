@@ -13,16 +13,21 @@
 // tidak bergeser hanya karena ada undian tambahan.
 
 export const INJURY = Object.freeze({
-  // ±0,35 cedera yang memaksa pergantian per laga (dua tim) — kira-kira angka sepak bola nyata.
-  // 22 pemain × 6000 tick ≈ 132 ribu pemain-tick; pengali lelah rata-rata ±1,3.
+  // Cedera yang terlihat saat laga tetap sekitar 0,4/laga; sisanya dapat baru terdeteksi
+  // sesudah laga. Paparan memakai menit sepak bola (bukan detik animasi).
   basePerTick: 2.0e-6,
-  fatigueBoost: 1.5, // peluang × (1 + 1,5 × (1 − tenaga))
+  fatigueBoost: 1.5,
   limpScale: 0.6,
-  userGraceTicks: 200, // 20 dtk nyata: waktu bagi pengguna memilih pengganti sendiri
+  userGraceTicks: 200,
+  matchPer1000h: 23.8,
+  postMatchPer1000h: 12,
+  trainingPer1000h: 3.4,
+  trainingSessionHours: 1.5,
+  // Bobot diaproksimasi dari kohort profesional; satu label ringan mencakup 1–7 hari.
   severities: Object.freeze([
-    { key: 'ringan', weight: 0.6, weeks: [1, 2] },
-    { key: 'sedang', weight: 0.3, weeks: [3, 5] },
-    { key: 'berat', weight: 0.1, weeks: [6, 10] },
+    { key: 'ringan', match: 0.48, training: 0.52 },
+    { key: 'sedang', match: 0.34, training: 0.35 },
+    { key: 'berat', match: 0.18, training: 0.13 },
   ]),
 });
 
@@ -35,21 +40,37 @@ export function injuryChance(player, scale = 1) {
   return INJURY.basePerTick * scale * (1 + INJURY.fatigueBoost * (1 - energy));
 }
 
-export function rollSeverity(rng) {
-  let r = rng.next();
-  for (const s of INJURY.severities) {
-    if (r < s.weight) return s.key;
-    r -= s.weight;
-  }
-  return INJURY.severities[INJURY.severities.length - 1].key;
+// Peluang cedera time-loss menurut paparan jam. Skala kesiapan dibatasi (+12% pada fit 0),
+// bukan konversi biologis dari skor fit. Cedera terlihat dan diagnosis pascalaga tidak ditumpuk.
+export function exposureInjuryChance(kind, hours, fit = 100) {
+  const rate = { match: INJURY.matchPer1000h, postMatch: INJURY.postMatchPer1000h, training: INJURY.trainingPer1000h }[kind];
+  if (!Number.isFinite(rate) || !Number.isFinite(hours) || hours < 0 || !(fit >= 0 && fit <= 100)) throw new RangeError('exposureInjuryChance: paparan tidak valid');
+  return -Math.expm1(-rate * hours / 1000 * (1 + 0.12 * (1 - fit / 100)));
 }
 
-// Lama absen (pekan) untuk satu severity.
-export function injuryWeeks(severity, rng) {
-  const s = INJURY.severities.find((x) => x.key === severity);
-  if (!s) throw new RangeError(`injuryWeeks: severity tidak dikenal ${severity}`);
-  return rng.int(s.weeks[0], s.weeks[1]);
+export function rollSeverity(rng, source = 'match') {
+  if (!['match', 'training'].includes(source)) throw new RangeError('rollSeverity: sumber tidak valid');
+  let r = rng.next();
+  for (const s of INJURY.severities) {
+    if (r < s[source]) return s.key;
+    r -= s[source];
+  }
+  return INJURY.severities.at(-1).key;
 }
+
+// Hari kalender, bukan kelipatan pekan. Cedera berat memiliki ekor panjang yang langka.
+export function injuryDays(severity, rng) {
+  if (severity === 'ringan') return rng.chance(0.35) ? rng.int(1, 3) : rng.int(4, 7);
+  if (severity === 'sedang') return rng.int(8, 28);
+  if (severity === 'berat') {
+    const r = rng.next();
+    return r < 0.65 ? rng.int(29, 56) : r < 0.90 ? rng.int(57, 120) : rng.int(121, 252);
+  }
+  throw new RangeError(`injuryDays: severity tidak dikenal ${severity}`);
+}
+
+// Kompatibilitas bagi pemanggil yang hanya membutuhkan taksiran pekan.
+export const injuryWeeks = (severity, rng) => Math.ceil(injuryDays(severity, rng) / 7);
 
 // Semua pemain yang cedera di laga ini (masih bermain, sudah diganti, atau keluar tanpa pengganti).
 export function matchInjuries(state) {

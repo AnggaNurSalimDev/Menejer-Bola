@@ -27,7 +27,7 @@ import { defaultLogo } from './logo.js';
 import { roundDate, koWinner } from './calendar.js';
 import { DEV, DAILY, trainDay, loadOfIntensity, recoverDaily } from './development.js';
 import { FAMILIARITY, learnRate, iqOf, TEMPLATE_KEYS } from './tacticTemplates.js';
-import { rollSeverity } from './injury.js';
+import { INJURY, rollSeverity, injuryDays, exposureInjuryChance } from './injury.js';
 import { MASTERY } from './simulation.js';
 import { drillGain } from './drill.js';
 import {
@@ -45,7 +45,7 @@ import {
   leagueErrors,
   withAbsence,
   refreshAbsence,
-  injuryWeeks,
+  coverShortSquads,
   starterPlayers,
   clubIncome,
   isKnockout,
@@ -62,7 +62,6 @@ export const CAREER = Object.freeze({
   // Peluang harian per pemain (dari peluang per babak liga.js × 62 babak / ±290 hari musim).
   illness: 0.0013,
   personal: 0.0006,
-  trainingInjury: 0.002, // per pemain per hari latihan (17 Nov: beban dari banyaknya hari latihan, bukan pengali)
   // Sesi taktik: tambahan keakraban template aktif (× kecepatan belajar pemain inti).
   session: Object.freeze({ bagus: 3, biasa: 1.6, buruk: 0.4 }),
   // Tawaran: peluang per hari bila ada klub yang cocok; tidak di 14 hari pertama di klub.
@@ -472,17 +471,18 @@ export function advanceDay(league) {
       if (p.absence) return p;
       const r = rng.next();
       let out = null;
-      const inj = CAREER.trainingInjury;
+      const inj = exposureInjuryChance('training', INJURY.trainingSessionHours, p.fit ?? 100);
       if (r < CAREER.illness) out = ['sakit', rng.int(LEAGUE.absence.illnessWeeks[0], LEAGUE.absence.illnessWeeks[1]), null];
       else if (r < CAREER.illness + CAREER.personal) out = ['izin', 1, null];
       else if (kind === 'latihan' && r < CAREER.illness + CAREER.personal + inj) {
-        const sev = rollSeverity(rng);
-        out = ['cedera', injuryWeeks(sev, rng), `latihan-${sev}`];
+        const sev = rollSeverity(rng, 'training');
+        const duration = injuryDays(sev, rng);
+        out = ['cedera', Math.ceil(duration / 7), `latihan-${sev}`, duration];
       }
       if (!out) return p;
-      const q = withAbsence(p, out[0], out[1], out[2], day);
-      events.push({ day, type: out[0], uid: p.uid, name: p.fullName, weeks: out[1], detail: out[2] });
-      news.push({ week: l.week, uid: p.uid, name: p.fullName, type: out[0], weeks: out[1], detail: out[2] });
+      const q = withAbsence(p, out[0], out[1], out[2], day, out[3]);
+      events.push({ day, type: out[0], uid: p.uid, name: p.fullName, weeks: out[1], detail: out[2], ...(out[3] != null ? { days: out[3] } : {}) });
+      news.push({ week: l.week, uid: p.uid, name: p.fullName, type: out[0], weeks: out[1], detail: out[2], ...(out[3] != null ? { days: out[3] } : {}) });
       return q;
     });
   }
@@ -538,13 +538,14 @@ export function advanceDay(league) {
   }
   if (kind === 'laga') events.push({ day, type: 'hariLaga' });
   const clubs = l.clubs.map((c) => (c.id === user.id ? { ...c, players } : c));
-  const next = {
+  let next = {
     ...l,
     clubs,
     tactic,
     news: [...news, ...l.news].slice(0, LEAGUE.newsMax),
     career: pushDiary({ ...l.career, pending, lastOfferDay: pending ? day : (l.career.lastOfferDay ?? null), trainAcc, todayKind: kind }, events.filter((e) => e.type !== 'hariLaga')),
   };
+  if (kind === 'laga') next = coverShortSquads(next, true);
   assertCareer(next);
   const stop = events.find((e) => STOP_EVENTS.includes(e.type))?.type ?? (kind === 'laga' ? 'hariLaga' : null);
   return { league: next, events, stop };

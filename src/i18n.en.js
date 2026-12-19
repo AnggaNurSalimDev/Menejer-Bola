@@ -495,6 +495,7 @@ export const EN = Object.freeze({
   'kartu merah': 'red card',
   '5 kartu kuning': '5 yellow cards',
   '{n} pekan': '{n} wk',
+  '{n} hari': '{n} d',
   '{p} pergi — kontraknya habis': '{p} left — contract expired',
   '{p} dipromosikan dari tim muda': '{p} promoted from the youth team',
   'cedera': 'injured',

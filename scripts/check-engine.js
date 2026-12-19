@@ -1047,7 +1047,7 @@ console.log('Cedera, absen, skorsing & kontrak (14 Nov)');
   const lgY = { ...lg, clubs: lg.clubs.map((c) => (c.id === me.id ? { ...c, players: c.players.map((p) => (p.uid === yUid ? { ...p, yellows: 4 } : p)) } : c)) };
   const w1 = completeWeek(lgY, 1, 0, null, { injuries: [{ uid: starterUid, severity: 'berat' }], reds: [benchUid], yellows: [{ uid: yUid, n: 1 }] });
   const pl = (l, uid) => clubById(l, l.userClubId).players.find((p) => p.uid === uid);
-  check('cedera berat dari laga → absen cedera 6–10 pekan', pl(w1, starterUid).absence?.type === 'cedera' && (pl(w1, starterUid).absence.untilDay - roundDate(lg.season, lg.week)) / (7 * 86400000) >= 6 && (pl(w1, starterUid).absence.untilDay - roundDate(lg.season, lg.week)) / (7 * 86400000) <= 10 ? [] : [JSON.stringify(pl(w1, starterUid).absence)]);
+  check('cedera berat dari laga → absen 29–252 hari', pl(w1, starterUid).absence?.type === 'cedera' && (pl(w1, starterUid).absence.untilDay - roundDate(lg.season, lg.week)) / 86400000 >= 29 && (pl(w1, starterUid).absence.untilDay - roundDate(lg.season, lg.week)) / 86400000 <= 252 ? [] : [JSON.stringify(pl(w1, starterUid).absence)]);
   check('kartu merah → skorsing 1 laga', pl(w1, benchUid).absence?.type === 'skors' && pl(w1, benchUid).absence.weeks === 1 ? [] : [JSON.stringify(pl(w1, benchUid).absence)]);
   check('kuning ke-5 → skorsing 1 laga, hitungan kuning kembali 0', pl(w1, yUid).absence?.type === 'skors' && pl(w1, yUid).yellows === 0 ? [] : [JSON.stringify(pl(w1, yUid))]);
   const eff = effectiveLineup(clubById(w1, w1.userClubId));
@@ -1241,7 +1241,7 @@ console.log('Statistik pemain, umur, potensi, kondisi, latihan (15 Nov)');
   } catch {
     badFit = true;
   }
-  check('kondisi terbawa: 60% dari yang terkuras, tidak pernah naik, input salah ditolak', carriedFit(100, 0.32) === 59 && carriedFit(50, 0.9) === 50 && carriedFit(20, 0) === 20 && carriedFit(15, 0) === 15 && badFit ? [] : ['salah']);
+  check('kondisi terbawa: biaya dibatasi 28% dari kesiapan, tidak pernah naik, input salah ditolak', carriedFit(100, 0.32) === 72 && carriedFit(50, 0.9) === 50 && carriedFit(20, 0) === 20 && carriedFit(15, 0) === 15 && badFit ? [] : ['salah']);
   check('pemulihan (jalur lama): 3 hari normal = +33, tidak lewat 100', recover(50, 3) === 83 && recover(90, 3) === 100 && recover(50, 3, 'berat') === 77 ? [] : ['salah']);
   // Satu musim: statistik semua kasta, top skor, penghargaan.
   let lg = lg0;
@@ -1370,7 +1370,7 @@ console.log('Pemulihan moderat antarlaga (13 Des)');
   const end = carriedFit(100, 0.32);
   const weekly = ['pemulihan', 'latihan', 'latihan', 'istirahat', 'latihan', 'istirahat'].reduce((fit, kind) => recoverDaily(fit, kind), end);
   const congested = ['pemulihan', 'latihan'].reduce((fit, kind) => recoverDaily(fit, kind), end);
-  if (end !== 59 || weekly !== 100 || congested !== 84) errors.push('keseimbangan jadwal salah');
+  if (end !== 72 || weekly !== 100 || congested !== 97) errors.push('keseimbangan jadwal salah');
   let invalid = false;
   try { recoverDaily(60, 'invalid'); } catch { invalid = true; }
   if (!invalid) errors.push('jenis hari tidak valid diterima');
