@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { getStyle } from '../engine/clubStyles.js';
 import { getFormation } from '../engine/formations.js';
-import { LEAGUE, clubById, overall, playerValue, buyPlayer, sellPlayer, setStarter, roleGroup, isAvailable, effectiveLineup, matchBench, wageBill, wageFor, renewContract, renewWage, restTired, setTraining, seasonLine, roleReference } from '../engine/league.js';
+import { LEAGUE, clubById, overall, salePrice, buyPlayer, sellPlayer, setStarter, roleGroup, isAvailable, effectiveLineup, matchBench, financeSummary, wageFor, renewContract, renewWage, renewLimit, contractOfferSeasons, contractMonthsRemaining, restTired, setTraining, seasonLine, roleReference } from '../engine/league.js';
 import { setTacticDays, sessionOdds, CAREER } from '../engine/career.js';
 import TrainingLoad from './TrainingLoad.jsx';
 import { potentialRange, DEV, TRAINING_FOCUS, TRAINING_INTENSITY } from '../engine/development.js';
@@ -21,6 +21,7 @@ const ERR_EN = [
   [/^Pemain inti tidak bisa dijual — ganti dulu dari susunan$/, 'Starters cannot be sold — take them out of the line-up first'],
   [/^Skuad minimal (\d+) pemain$/, 'Squad needs at least $1 players'],
   [/^Kontrak sekarang sudah sepanjang itu$/, 'The current contract is already that long'],
+  [/^Durasi kontrak melebihi batas usia pemain$/, 'Contract duration exceeds the age limit'],
 ];
 const errText = (m) => (getLang() === 'en' ? ERR_EN.reduce((s, [re, en]) => s.replace(re, en), m) : m);
 const fmt = (n) => (Math.round(n * 10) / 10).toFixed(1);
@@ -102,8 +103,7 @@ export default function SquadMarketTab({ league, onChange, locked, part = 'squad
   const { lineup: playing, changes } = effectiveLineup(user, league.userFormation);
   const autoIn = new Map(changes.map((c) => [c.number, byUid.get(c.inUid)]));
   const travelling = new Set(matchBench(user, playing).map((p) => p.uid));
-  const bill = wageBill(user);
-  const net = Math.round((league.income - bill) * 10) / 10;
+  const { income, wages: bill, operations, net } = financeSummary(league);
   const contracts = [...user.players].sort((a, b) => a.contract.seasons - b.contract.seasons || overall(b) - overall(a));
   const rows = marketRows(league, { group, sort, locked });
   const counts = squadCounts(league);
@@ -125,12 +125,23 @@ export default function SquadMarketTab({ league, onChange, locked, part = 'squad
     <div className="squad-market">
       <header className="sm-head">
         <span>
-          {t('Anggaran')} <b className={league.budget < 0 ? 'neg' : undefined}>{t('{n} jt', { n: league.budget })}</b> · {t('pemasukan {n} jt/pekan', { n: league.income })} · {t('gaji {n} jt/pekan', { n: bill })} ·{' '}
+          {t('Anggaran')} <b className={league.budget < 0 ? 'neg' : undefined}>{t('{n} jt', { n: league.budget })}</b> ·{' '}
           <b className={net < 0 ? 'neg' : 'pos'}>{t('bersih {n} jt/pekan', { n: net > 0 ? `+${net}` : net })}</b>
         </span>
         <span>
           {t('Skuad')} <b>{user.players.length}/{LEAGUE.squadMax}</b> ({t('min {n}', { n: LEAGUE.squadMin })}) · GK {counts.GK} · DF {counts.DF} · MF {counts.MF} · FW {counts.FW}
         </span>
+        <details className="sm-finance">
+          <summary>{t('Rincian keuangan')}</summary>
+          <p>{t('pemasukan {n} jt/pekan', { n: income })} · {t('gaji {n} jt/pekan', { n: bill })} · {t('operasional {n} jt/pekan', { n: operations })}</p>
+          <small>{t('Estimasi mingguan; pemasukan kandang & hadiah dapat membuat arus kas aktual berbeda.')}</small>
+          {league.lastFinance && (
+            <p>{t('Arus kas kalender terakhir ({d} hari)', { d: league.lastFinance.days })}: <b className={league.lastFinance.net < 0 ? 'neg' : 'pos'}>{t('{n} jt', { n: league.lastFinance.net })}</b>
+              {' · '}{t('tetap {n} jt', { n: league.lastFinance.fixed })} · {t('kandang {n} jt', { n: league.lastFinance.matchday })} · {t('hadiah {n} jt', { n: league.lastFinance.prize })}
+              {' · '}{t('gaji {n} jt', { n: league.lastFinance.wages })} · {t('operasional {n} jt', { n: league.lastFinance.operations })}
+            </p>
+          )}
+        </details>
       </header>
       {locked && <p className="zone-notice">{t('Laga liga sedang berjalan — skuad & bursa terkunci sampai peluit akhir.')}</p>}
       {fitKey && fitKey !== 'kustom' ? (
@@ -209,7 +220,7 @@ export default function SquadMarketTab({ league, onChange, locked, part = 'squad
           <h4>{t('Cadangan (7 teratas yang tersedia ikut ke laga)')}</h4>
           <ul className="squad-list">
             {bench.map((p) => {
-              const price = Math.round(playerValue(p) * LEAGUE.sellRate);
+              const price = salePrice(league, p);
               const goes = travelling.has(p.uid);
               return (
                 <li key={p.uid} className={goes ? undefined : 'is-out'}>
@@ -239,26 +250,26 @@ export default function SquadMarketTab({ league, onChange, locked, part = 'squad
             })}
           </ul>
           <h4>{t('Kontrak')}</h4>
-          <p className="tac-note">{t('Kontrak berkurang satu musim tiap pergantian musim. Pemain yang kontraknya habis pergi — perpanjang sebelum musim selesai. Gaji naik 10% saat diperpanjang.')}</p>
+          <p className="tac-note">{t('Pemain pergi saat kontraknya habis pada pergantian musim. Perpanjangan menawarkan gaji acuan +10%, tetapi tidak di bawah gaji sekarang.')}</p>
           <ul className="squad-list contract-list">
             {contracts.map((p) => (
               <li key={p.uid} className={p.contract.seasons === 1 ? 'is-expiring' : undefined}>
                 <span className="squad-num">{p.contract.seasons}</span>
                 <span className="squad-role">{p.role}</span>
                 <span className="squad-name">
-                  {p.fullName} <small>{t('{n} jt/pk', { n: p.contract.wage })}</small>
+                  {p.fullName} <small>{t('{n} jt/pk', { n: p.contract.wage })} · {t('{n} bln tersisa', { n: Math.round(contractMonthsRemaining(league, p.contract.seasons)) })}</small>
                   {p.contract.seasons === 1 && <small className="sub-warn"> {t('habis akhir musim')}</small>}
                 </span>
                 <span className="squad-val">{fmt(overall(p))}</span>
                 <select
                   aria-label={t('Perpanjang kontrak {p}', { p: p.shortName })}
                   value=""
-                  disabled={locked || p.contract.seasons >= LEAGUE.renewMax}
+                  disabled={locked || p.contract.seasons >= renewLimit(p)}
                   onChange={(e) => e.target.value && act(() => renewContract(league, p.uid, Number(e.target.value)))}
                 >
                   <option value="">{t('perpanjang…')}</option>
-                  {[1, 2, 3]
-                    .filter((n) => n > p.contract.seasons && n <= LEAGUE.renewMax)
+                  {[1, 2, 3, 4]
+                    .filter((n) => n > p.contract.seasons && n <= renewLimit(p))
                     .map((n) => (
                       <option key={n} value={n}>
                         {t('{n} musim · {w} jt/pk', { n, w: renewWage(p) })}
@@ -273,10 +284,9 @@ export default function SquadMarketTab({ league, onChange, locked, part = 'squad
 
         {part === 'market' && (
         <section aria-label={t('Bursa')}>
-          <h4>{t('Bursa pemain bebas')}</h4>
+          <h4>{t('Bursa pemain')}</h4>
           <p className="tac-note">
-            {t('{n} pemain berganti tiap pekan. Harga naik ±35% per poin nilai; jual dapat {p}% nilai.', { n: LEAGUE.marketRefresh, p: Math.round(LEAGUE.sellRate * 100) })}{' '}
-            {t('Pemain yang dibeli dikontrak {n} musim.', { n: LEAGUE.buyContractSeasons })}
+            {t('{n} pemain berganti tiap babak. Nilai jual berkurang menjelang kontrak habis.', { n: LEAGUE.marketRefresh })}
           </p>
           <div className="sm-filters">
             <div className="tac-options" role="group" aria-label={t('Posisi')}>
@@ -314,11 +324,12 @@ export default function SquadMarketTab({ league, onChange, locked, part = 'squad
                       {t('{a} th', { a: r.player.age })} · <PotentialStars range={potentialRange(r.player)} /> <FitChip templateKey={fitKey} player={r.player} reference={reference} />
                     </span>
                     <span className="market-row__stats">{strengthText(r.player)}</span>
-                    <span className="market-row__stats">{t('gaji {n} jt/pekan', { n: wageFor(r.player) })}</span>
+                    <span className="market-row__stats">{t('gaji {n} jt/pekan', { n: wageFor(r.player) })} · {t('kontrak {n} bln', { n: Math.round(contractMonthsRemaining(league, contractOfferSeasons(league, r.player))) })}</span>
                   </div>
                   <div className="market-row__buy">
                     {asking('buy', r.player.uid) ? (
                       <>
+                        {net - wageFor(r.player) < 0 && <small className="sub-warn">{t('Pembelian ini membuat estimasi arus kas mingguan negatif.')}</small>}
                         <button type="button" className="break-button" onClick={() => act(() => buyPlayer(league, r.player.uid))}>
                           {t('Beli {n} jt', { n: r.price })}
                         </button>

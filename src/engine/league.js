@@ -40,13 +40,17 @@ const cleanName = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, NA
 // v6 (15 Nov): template taktik & pemahaman tim — league.tactic { template, fam }, pemain.ten (babak di klub).
 // v7 (16 Nov): hari demi hari & karier manajer — league.career (lihat career.js; null = belum
 //   diisi, career.withCareer mengisinya saat dimuat). Absen antar-laga klub pengguna pindah ke undian harian.
-export const LEAGUE_VERSION = 8;
+// v8: absen berdasarkan tanggal dan statistik tampil singkat; v9: ekonomi kalender, kontrak berdasarkan usia.
+export const LEAGUE_VERSION = 9;
 const ABSENCE_WEEK_MS = 7 * 86400000;
 
 export const LEAGUE = Object.freeze({
   clubs: TIERS.length * CLUBS_PER_TIER,
-  // Pemasukan dasar per babak menurut kasta; pindah kasta → pemasukan bergeser sebesar selisihnya.
-  tierIncome: Object.freeze({ 1: 14, 2: 8, 3: 5 }),
+  // Estimasi pendapatan bruto per minggu (termasuk 19 laga kandang liga) pada klub acuan.
+  tierIncome: Object.freeze({ 1: 11.7, 2: 6.7, 3: 4.2 }),
+  matchdayShare: Object.freeze({ 1: 0.15, 2: 0.22, 3: 0.20 }),
+  operatingShare: 0.34, // biaya staf nonpemain, fasilitas, perjalanan, akademi (disederhanakan)
+  relegationIncomeFloor: 0.80, // bantuan transisi satu musim, bukan aturan liga nyata
   // Hadiah akhir musim liga: dasar − langkah × (posisi − 1), minimal 0.
   seasonPrize: Object.freeze({ 1: [40, 2], 2: [20, 1], 3: [10, 0.5] }),
   // Hadiah piala: tiap lolos satu babak gugur / menang laga grup, dan juara.
@@ -64,8 +68,7 @@ export const LEAGUE = Object.freeze({
   benchInMatch: 7,
   marketSize: 12,
   marketRefresh: 3, // pemain bursa yang diganti tiap pekan
-  sellRate: 0.7, // dijual = 70% nilai
-  weeklyIncome: 2,
+  sellRate: 0.7, // maksimum 70% nilai, berkurang menjelang kontrak habis
   // Hasil cepat (Poisson): λ = base · e^(k·selisih kekuatan) · (kandang ? homeEdge : 1).
   // k dari kalibrasi engine: 13 vs 11 → gol 1,92 vs 0,84 (rasio ±2,3 untuk selisih 2 → k ≈ 0,21).
   // base/k per kasta dikalibrasi terhadap skor sepak bola nyata; lintas kasta tetap memakai k awal.
@@ -75,13 +78,11 @@ export const LEAGUE = Object.freeze({
   // Laga klub AI dihitung cepat: cedera & kartu ikut diundi supaya mereka juga kehilangan pemain.
   aiMatch: Object.freeze({ injury: 0.2, yellowPerStarter: 0.12, red: 0.04 }),
   yellowLimit: 5, // akumulasi 5 kuning = skorsing 1 laga
-  // Kontrak: gaji/pekan = nilai × wageRate (juta). Pemasukan/pekan = gaji awal skuad + incomeMargin.
+  // Gaji mingguan berdasarkan kemampuan sekarang; nilai transfer juga mempertimbangkan umur/potensi.
   wageRate: 0.04,
-  incomeMargin: 2,
-  renewRaise: 0.1, // perpanjangan: gaji naik 10% (tidak pernah turun)
+  renewRaise: 0.1, // penawaran 10% di atas gaji acuan (tidak di bawah kontrak lama)
   contractSeasons: Object.freeze([1, 4]),
-  buyContractSeasons: 2,
-  renewMax: 3,
+  renewMax: 4,
   youthQuality: Object.freeze([8, 10]), // pemain muda dipromosikan bila skuad di bawah minimum
   newsMax: 40,
 });
@@ -190,8 +191,8 @@ export function createLeague(seed = 2026, profile = {}) {
   const top1 = signed.filter((c) => c.tier === 1).sort((a, b) => b.quality - a.quality || a.id.localeCompare(b.id));
   const cup = seasonCup(top1.slice(0, 4).map((c) => c.id), [top1[0].id, top1[1].id], rng);
   const calendar = buildCalendar(signed, cup, rng);
-  const income = round1(Math.max(LEAGUE.tierIncome[userDef.tier], wageBill(userDef) + LEAGUE.incomeMargin));
-  const base = { version: LEAGUE_VERSION, seed, season: 1, week: 0, userClubId: clubId, clubs: signed, calendar, cup, history: [], pstats: {}, training: { ...DEFAULT_TRAINING }, tactic: { template: 'kustom', fam: {} }, budget: LEAGUE.startBudget, income, news: [], market, userTactics: null, career: null, rngState: rng.int(1, 1e9) };
+  const income = clubIncome(userDef);
+  const base = { version: LEAGUE_VERSION, seed, season: 1, week: 0, userClubId: clubId, clubs: signed, calendar, cup, history: [], pstats: {}, training: { ...DEFAULT_TRAINING }, tactic: { template: 'kustom', fam: {} }, budget: LEAGUE.startBudget, income, lastFinance: null, news: [], market, userTactics: null, career: null, rngState: rng.int(1, 1e9) };
   const name = cleanName(profile.clubName) || def.name;
   const league = updateProfile(
     { ...base, profile: { managerName: 'Manajer', logo: defaultLogo({ name, colors: def.colors }) } },
@@ -247,6 +248,9 @@ export function leagueErrors(league) {
     for (const p of c.players) e.push(...squadFieldErrors(p).map((x) => `${c.id}/${p.uid}: ${x}`));
   }
   if (!(Number.isFinite(league.income) && league.income > 0)) e.push('pemasukan tidak valid');
+  if (league.lastFinance != null && (!Number.isInteger(league.lastFinance.days) || league.lastFinance.days < 0 ||
+      ['fixed', 'matchday', 'wages', 'operations', 'prize'].some((k) => !Number.isFinite(league.lastFinance[k]) || league.lastFinance[k] < 0) ||
+      !Number.isFinite(league.lastFinance.net) || Math.abs(league.lastFinance.net - round1(league.lastFinance.fixed + league.lastFinance.matchday + league.lastFinance.prize - league.lastFinance.wages - league.lastFinance.operations)) > 0.001)) e.push('arus kas tidak valid');
   if (!Array.isArray(league.news)) e.push('kabar pekan tidak valid');
   e.push(...calendarErrors(league, ids));
   e.push(...trainingErrors(league.training));
@@ -300,7 +304,7 @@ export function migrateLeague(l) {
     const clubs = l.clubs.map((c) => ({ ...c, players: c.players.map((p) => withSquadFields(p, rng)) }));
     const user = clubs.find((c) => c.id === l.userClubId);
     if (!user) return null;
-    return migrateLeague({ ...l, version: 3, clubs, income: round1(wageBill(user) + LEAGUE.incomeMargin), news: [] });
+    return migrateLeague({ ...l, version: 3, clubs, income: clubIncome(user), news: [] });
   }
   if (l.version === 3) {
     // Dunia baru 3 kasta dengan seed & klub pilihan yang sama; 10 klub lama (skuad, susunan, nama,
@@ -317,7 +321,7 @@ export function migrateLeague(l) {
       clubs,
       season: l.season,
       budget: l.budget,
-      income: round1(Math.max(l.income ?? 0, LEAGUE.tierIncome[1], wageBill(user) + LEAGUE.incomeMargin)),
+      income: clubIncome(user),
       news: l.news ?? [],
       market: { ...l.market, players: (l.market?.players ?? []).map((p) => (Number.isInteger(p.age) ? p : { ...p, ...rollAgePot(p, rngAp), fit: 100 })) },
       profile: l.profile,
@@ -341,7 +345,13 @@ export function migrateLeague(l) {
   if (l.version === 6) return migrateLeague({ ...l, version: 7, career: null });
   if (l.version === 7) {
     const day = l.career?.day ?? roundDate(l.season, Math.min(l.week, l.calendar.length - 1));
-    return { ...l, version: 8, clubs: l.clubs.map((c) => ({ ...c, players: c.players.map((p) => refreshAbsence(p, day)) })) };
+    return migrateLeague({ ...l, version: 8, clubs: l.clubs.map((c) => ({ ...c, players: c.players.map((p) => refreshAbsence(p, day)) })) });
+  }
+  if (l.version === 8) {
+    const c = l.clubs.find((club) => club.id === l.userClubId);
+    // Pertahankan uang, gaji dan kontrak yang sudah ada; model baru berlaku ke depan.
+    if (!c) return null;
+    return { ...l, version: 9, income: clubIncome(c), lastFinance: null };
   }
   return l;
 }
@@ -580,7 +590,8 @@ export function completeWeek(league, userGoals, oppGoals, userTactics = null, re
       news.push({ week: weekNo, uid: '', name: '', type: 'juara', weeks: 0, detail: round.comp });
     }
   }
-  const budget = round1(league.budget + league.income - wageBill(user) + prize);
+  const lastFinance = roundFinance(league, prize);
+  const budget = round1(league.budget + lastFinance.net);
   const tactic = growFamiliarity(league, user, Boolean(done));
   let next = {
     ...league,
@@ -589,6 +600,7 @@ export function completeWeek(league, userGoals, oppGoals, userTactics = null, re
     history: history.slice(-LEAGUE.historyMax),
     week: league.week + 1,
     budget,
+    lastFinance,
     news: [...news, ...league.news].slice(0, LEAGUE.newsMax),
     pstats,
     tactic,
@@ -898,11 +910,107 @@ function calendarErrors(league, leagueIds) {
 export const isAvailable = (p) => !p.absence;
 
 export function wageFor(player) {
-  return Math.max(0.1, round1(playerValue(player) * LEAGUE.wageRate));
+  // Pemain muda berpotensi tinggi punya harga transfer lebih mahal, bukan otomatis gaji tinggi.
+  const currentValue = Math.max(1, Math.round(5 * 1.35 ** (overall(player) - 10)));
+  return Math.max(0.1, round1(currentValue * LEAGUE.wageRate));
 }
 
 export function wageBill(club) {
   return round1(club.players.reduce((s, p) => s + (p.contract?.wage ?? 0), 0));
+}
+
+// Pendapatan berbasis kasta, identitas awal klub, dan kekuatan skuad (bukan gaji).
+// Ditetapkan saat masuk klub/awal musim; membeli pemain mahal tidak otomatis menaikkan pemasukan.
+export function clubIncome(club) {
+  const original = CLUB_DEFS.find((d) => d.id === club.id);
+  const originalTier = original?.tier ?? club.tier;
+  const reference = { 1: 12, 2: 10, 3: 8 };
+  // Setelah promosi/degradasi, identitas klub mengikuti kasta baru sebagian (60%).
+  const ref = 0.4 * reference[originalTier] + 0.6 * reference[club.tier];
+  const brand = 1.32 ** ((original?.quality ?? club.quality) - ref);
+  const strength = club.players.reduce((sum, p) => sum + overall(p), 0) / club.players.length;
+  const sporting = Math.max(0.45, Math.min(1.20, 1.25 ** (strength - club.quality)));
+  return round1(LEAGUE.tierIncome[club.tier] * brand * sporting);
+}
+
+// Estimasi mingguan, dirata-ratakan atas 19 laga kandang liga sepanjang musim.
+export function financeSummary(league) {
+  const income = league.income;
+  const wages = wageBill(userClub(league));
+  const operations = round1(income * LEAGUE.operatingShare);
+  return { income, wages, operations, net: round1(income - wages - operations) };
+}
+
+const FINANCE_DAY = 86400000;
+const financeYearDays = (season) => Math.round((roundDate(season + 1, 0) - roundDate(season, 0)) / FINANCE_DAY);
+const periodCash = (league, days, home, prize) => {
+  const { income, wages, operations } = financeSummary(league);
+  const share = LEAGUE.matchdayShare[userClub(league).tier];
+  const fixed = round1(income * (1 - share) * days / 7);
+  const matchday = home ? round1(income * share * financeYearDays(league.season) / 7 / (CLUBS_PER_TIER - 1)) : 0;
+  const salary = round1(wages * days / 7);
+  const overhead = round1(operations * days / 7);
+  const award = round1(prize);
+  return { days, fixed, matchday, wages: salary, operations: overhead, prize: award, net: round1(fixed + matchday + award - salary - overhead) };
+};
+
+// Pendapatan tetap & biaya mengikuti hari kalender. Laga kandang menambah penerimaan hari laga;
+// final piala netral, laga tandang, dan babak tanpa klub pengguna tidak mendapat penerimaan kandang.
+export function roundFinance(league, prize = 0) {
+  const date = roundDate(league.season, league.week);
+  if (date == null) throw new RangeError('roundFinance: tidak ada babak');
+  const previous = league.week === 0 ? date - 7 * FINANCE_DAY : roundDate(league.season, league.week - 1);
+  const days = Math.round((date - previous) / FINANCE_DAY);
+  const fixture = userFixture(league);
+  const round = currentRound(league);
+  const neutral = round.stage === 'F' && round.comp !== COMP.liga;
+  return periodCash(league, days, fixture?.home === league.userClubId && !neutral, prize);
+}
+
+// Sisa tahun sebelum pekan pertama musim baru, memakai kontrak dan pendapatan musim lama.
+export function offseasonFinance(league, prize = 0) {
+  const last = roundDate(league.season, league.calendar.length - 1);
+  const next = roundDate(league.season + 1, 0) - 7 * FINANCE_DAY;
+  return periodCash(league, Math.round((next - last) / FINANCE_DAY), false, prize);
+}
+
+// Distribusi SISA musim awal (bukan durasi kontrak baru). Pemain tua cenderung kontrak pendek.
+export function initialContractSeasons(age, rng) {
+  const weights = age < 18 ? [0.20, 0.35, 0.45] : age <= 23 ? [0.20, 0.35, 0.30, 0.15] :
+    age <= 29 ? [0.38, 0.40, 0.18, 0.04] : [0.65, 0.30, 0.05];
+  let draw = rng.next();
+  for (let i = 0; i < weights.length; i++) {
+    draw -= weights[i];
+    if (draw < 0) return i + 1;
+  }
+  return weights.length;
+}
+
+const contractDay = (league) => league.career?.day ?? roundDate(league.season, Math.min(league.week, SEASON_ROUNDS - 1));
+export const contractEndDay = (league, seasons) => roundDate(league.season + seasons, 0) - 7 * FINANCE_DAY;
+export function contractMonthsRemaining(league, seasons) {
+  return Math.max(0, (contractEndDay(league, seasons) - contractDay(league)) / (365.25 / 12 * FINANCE_DAY));
+}
+
+// Target durasi baru dari FIFA GTR 2025 (bulan, bukan sisa musim), dengan variasi deterministik.
+// Karena kontrak game berakhir pada batas musim, cari batas terdekat (minimal 6 bulan).
+export function contractOfferSeasons(league, player) {
+  const age = player.age ?? 26;
+  const mean = age < 18 ? 35.8 : age <= 23 ? 23.3 : age <= 29 ? 18.3 : 13.2;
+  let hash = 2166136261;
+  for (const ch of String(player.uid ?? player.fullName ?? age) + ':' + league.season) hash = Math.imul(hash ^ ch.codePointAt(0), 16777619) >>> 0;
+  const target = mean + (hash / 4294967296 - 0.5) * 12;
+  const max = age < 18 ? 3 : LEAGUE.contractSeasons[1];
+  const candidates = Array.from({ length: max }, (_, i) => ({ n: i + 1, months: contractMonthsRemaining(league, i + 1) }))
+    .filter((c) => c.months >= 6);
+  return candidates.sort((a, b) => Math.abs(a.months - target) - Math.abs(b.months - target) || a.n - b.n)[0]?.n ?? max;
+}
+
+// Nilai jual hak kontrak menyusut mendekati bebas transfer; tampilkan angka yang sama di UI.
+export function salePrice(league, player) {
+  const remaining = contractMonthsRemaining(league, player.contract.seasons);
+  const factor = Math.max(0, Math.min(1, remaining / 12));
+  return Math.round(playerValue(player) * LEAGUE.sellRate * factor);
 }
 
 function withSquadFields(p, rng) {
@@ -914,7 +1022,7 @@ function withSquadFields(p, rng) {
     ten: Number.isInteger(p.ten) ? p.ten : FAMILIARITY.tenureFull, // skuad awal sudah saling kenal
     absence: p.absence ?? null,
     yellows: p.yellows ?? 0,
-    contract: p.contract ?? { seasons: rng.int(LEAGUE.contractSeasons[0], LEAGUE.contractSeasons[1]), wage: wageFor(p) },
+    contract: p.contract ?? { seasons: initialContractSeasons(ap.age, rng), wage: wageFor(p) },
   };
 }
 
@@ -1117,18 +1225,21 @@ export function matchReportFromState(state, simTeamId = 'home') {
   return report;
 }
 
-// Perpanjang kontrak pemain pengguna: `seasons` musim mulai musim ini; gaji naik, tidak pernah turun.
+// Perpanjang kontrak: seasons mencakup musim saat ini. Penawaran acuan +10%, tidak di bawah gaji saat ini.
 export function renewContract(league, uid, seasons) {
   if (!(Number.isInteger(seasons) && seasons >= 1 && seasons <= LEAGUE.renewMax)) throw new RangeError(`renewContract: lama ${seasons} di luar 1–${LEAGUE.renewMax}`);
   const club = userClub(league);
   const p = club.players.find((x) => x.uid === uid);
   if (!p) throw new RangeError(`renewContract: pemain ${uid} tidak ada`);
+  if (seasons > renewLimit(p)) return { league, error: 'Durasi kontrak melebihi batas usia pemain' };
   if (p.contract.seasons >= seasons) return { league, error: 'Kontrak sekarang sudah sepanjang itu' };
   const wage = Math.max(p.contract.wage, round1(wageFor(p) * (1 + LEAGUE.renewRaise)));
   const next = withUserClub(league, { ...club, players: club.players.map((x) => (x.uid === uid ? { ...x, contract: { seasons, wage } } : x)) });
   assertLeague(next);
   return { league: next, error: null };
 }
+
+export const renewLimit = (player) => player.age < 18 ? 3 : LEAGUE.renewMax;
 
 export function renewWage(player) {
   return Math.max(player.contract.wage, round1(wageFor(player) * (1 + LEAGUE.renewRaise)));
@@ -1205,16 +1316,17 @@ export function newSeason(league) {
       .map((p) => {
         const left = p.contract.seasons - 1;
         if (left >= 1) return { ...p, contract: { ...p.contract, seasons: left } };
-        if (!isUser) return { ...p, contract: { seasons: rng.int(1, LEAGUE.renewMax), wage: wageFor(p) } };
+        if (!isUser) return { ...p, contract: { seasons: contractOfferSeasons({ season: league.season + 1, week: 0 }, p), wage: wageFor(p) } };
         news.push({ week: 0, season: league.season + 1, uid: p.uid, name: p.fullName, type: 'pergi', weeks: 0, detail: null });
         return null;
       })
       .filter(Boolean);
     // Pemain muda: klub AI diisi sampai LEAGUE.aiSquadTarget, klub pengguna dapat satu dari akademi
     // (bila ada tempat), dan siapa pun yang di bawah minimum diisi sampai minimum.
-    const intake = isUser ? Math.max(LEAGUE.squadMin - players.length, players.length < LEAGUE.squadMax ? 1 : 0) : Math.max(0, LEAGUE.aiSquadTarget - players.length);
+    const missingKeeper = !players.some((p) => p.role === 'GK') && players.length < LEAGUE.squadMax;
+    const intake = isUser ? Math.max(LEAGUE.squadMin - players.length, players.length < LEAGUE.squadMax ? 1 : 0) : Math.max(Number(missingKeeper), LEAGUE.aiSquadTarget - players.length, 0);
     for (let k = 0; k < intake; k += 1) {
-      const kid = makeYouth(rng, market.nextId, c.id, moves.get(c.id) ?? c.tier);
+      const kid = makeYouth(rng, market.nextId, c.id, moves.get(c.id) ?? c.tier, missingKeeper && k === 0 ? 'GK' : null);
       market = { ...market, nextId: market.nextId + 1 };
       players.push(kid);
       if (isUser) news.push({ week: 0, season: league.season + 1, uid: kid.uid, name: kid.fullName, type: 'muda', weeks: kid.age, detail: null });
@@ -1223,7 +1335,10 @@ export function newSeason(league) {
   });
   const userTierNew = clubs.find((c) => c.id === league.userClubId).tier;
   if (userTierNew !== userTierOld) news.push({ week: 0, season: league.season + 1, uid: '', name: '', type: userTierNew < userTierOld ? 'naik' : 'turun', weeks: userTierNew, detail: null });
-  const income = round1(Math.max(1, league.income + LEAGUE.tierIncome[userTierNew] - LEAGUE.tierIncome[userTierOld]));
+  const normalIncome = clubIncome(clubs.find((c) => c.id === league.userClubId));
+  // Saat turun kasta, bantuan transisi berlaku satu musim; kontrak gaji tidak diubah.
+  const income = userTierNew > userTierOld ? round1(Math.max(normalIncome, league.income * LEAGUE.relegationIncomeFloor)) : normalIncome;
+  const lastFinance = offseasonFinance(league, prize);
   const cup = seasonCup(tables[1].slice(0, 4).map((r) => r.id), superPair, rng);
   const calendar = buildCalendar(clubs, cup, rng);
   const next = {
@@ -1238,16 +1353,18 @@ export function newSeason(league) {
     news: [...news, ...league.news].slice(0, LEAGUE.newsMax),
     season: league.season + 1,
     week: 0,
-    budget: round1(league.budget + prize),
+    budget: round1(league.budget + lastFinance.net),
+    lastFinance,
     rngState: rng.int(1, 1e9),
   };
   assertLeague(next);
   return next;
 }
 
-function makeYouth(rng, n, clubId, tier = 3) {
+function makeYouth(rng, n, clubId, tier = 3, forcedRole = null) {
   const roles = ['GK', 'CB', 'CB', 'LB', 'RB', 'DM', 'CM', 'CM', 'LM', 'RM', 'LW', 'RW', 'ST', 'ST'];
-  const role = rng.pick(roles);
+  const drawnRole = rng.pick(roles);
+  const role = forcedRole ?? drawnRole;
   const [qlo, qhi] = LEAGUE.youthQualityByTier[tier] ?? LEAGUE.youthQuality;
   const quality = rng.int(qlo, qhi);
   const t = createTeam({ usedShortNames: new Set(), id: `y${n}`, name: 'Muda', colors: { shirt: '#000', number: '#fff' }, formation: '4-4-2', quality, philosophy: 'seimbang', seed: rng.int(1, 1e9) });
@@ -1255,7 +1372,7 @@ function makeYouth(rng, n, clubId, tier = 3) {
   const p = { uid: `${clubId}-y${n}`, fullName: src.fullName, shortName: src.shortName, role: src.role, stats: { ...src.stats } };
   const age = rng.int(DEV.youthAge[0], DEV.youthAge[1]);
   const pot = Math.round(Math.min(19, overall(p) + rng.range(2, 6)) * 10) / 10;
-  return { ...p, age, pot, fit: 100, ten: 0, absence: null, yellows: 0, contract: { seasons: 2, wage: wageFor(p) } };
+  return { ...p, age, pot, fit: 100, ten: 0, absence: null, yellows: 0, contract: { seasons: age < 18 ? 3 : 2, wage: wageFor(p) } };
 }
 
 // Susunan tersimpan yang menunjuk pemain yang sudah pergi: isi dengan pemain terbaik yang tersisa.
@@ -1301,7 +1418,7 @@ export function buyPlayer(league, uid) {
   if (price > league.budget) return { league, error: `Anggaran kurang (butuh ${price} jt, ada ${round1(league.budget)} jt)` };
   if (club.players.length >= LEAGUE.squadMax) return { league, error: `Skuad penuh (maks ${LEAGUE.squadMax})` };
   const newUid = `${club.id}-b${league.market.nextId}-${uid}`;
-  const next = withUserClub({ ...league, budget: league.budget - price, market: { ...league.market, players: league.market.players.filter((x) => x.uid !== uid) } }, { ...club, players: [...club.players, { ...p, uid: newUid, absence: null, yellows: 0, ten: 0, contract: { seasons: LEAGUE.buyContractSeasons, wage: wageFor(p) } }] });
+  const next = withUserClub({ ...league, budget: league.budget - price, market: { ...league.market, players: league.market.players.filter((x) => x.uid !== uid) } }, { ...club, players: [...club.players, { ...p, uid: newUid, absence: null, yellows: 0, ten: 0, contract: { seasons: contractOfferSeasons(league, p), wage: wageFor(p) } }] });
   assertLeague(next);
   return { league: next, error: null };
 }
@@ -1312,7 +1429,7 @@ export function sellPlayer(league, uid) {
   if (!p) throw new RangeError(`sellPlayer: pemain ${uid} tidak ada`);
   if (Object.values(club.lineup).includes(uid)) return { league, error: 'Pemain inti tidak bisa dijual — ganti dulu dari susunan' };
   if (club.players.length <= LEAGUE.squadMin) return { league, error: `Skuad minimal ${LEAGUE.squadMin} pemain` };
-  const next = withUserClub({ ...league, budget: round1(league.budget + Math.round(playerValue(p) * LEAGUE.sellRate)) }, { ...club, players: club.players.filter((x) => x.uid !== uid) });
+  const next = withUserClub({ ...league, budget: round1(league.budget + salePrice(league, p)) }, { ...club, players: club.players.filter((x) => x.uid !== uid) });
   assertLeague(next);
   return { league: next, error: null };
 }
