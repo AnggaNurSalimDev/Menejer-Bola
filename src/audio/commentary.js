@@ -23,6 +23,7 @@ export const LINES = Object.freeze({
   ownGoal: [tk('Aduh! Gol bunuh diri, {t} diuntungkan. {s}')],
   save: [tk('Tembakan {p}… diselamatkan kiper!'), tk('{p} menembak, kiper sigap menepis!'), tk('Peluang {p}! Tapi kiper berdiri kokoh.')],
   miss: [tk('{p} menembak… melebar!'), tk('Tembakan {p} belum menemui sasaran.'), tk('Uuuh! {p} nyaris!')],
+  shotEnded: [tk('Tembakan {p} tidak menghasilkan gol.')],
   foul: [tk('Pelanggaran oleh {p}.'), tk('{p} menjatuhkan lawan, wasit meniup peluit.')],
   yellow: [tk('Kartu kuning untuk {p}.'), tk('Wasit mengeluarkan kartu kuning, {p} dicatat namanya.')],
   red: [tk('KARTU MERAH! {p} harus meninggalkan lapangan!')],
@@ -69,27 +70,27 @@ export function diffMatch(prev, next, ctx) {
   // Tembakan: hasilnya baru jelas beberapa tick kemudian (kiper menepis / bola keluar / direbut).
   // ctx.memo.shot = { teamId, kicker, tick } menunggu sampai salah satu terjadi (maks 3 dtk).
   const memo = ctx.memo ?? (ctx.memo = {});
-  for (const id of [homeId, awayId]) {
-    if (next.stats.shots[id].total > prev.stats.shots[id].total && !scored) {
-      const shooter = next.ball.kickerId ? next.players.find((p) => p.id === next.ball.kickerId) : null;
-      const goalX = shooter ? (shooter.attacksRight ? 105 : 0) : null;
-      memo.shot = { teamId: id, kickerId: next.ball.kickerId ?? null, kicker: name(next.ball.kickerId) || ctx.team(id), tick: next.tick, dist: shooter ? Math.hypot(shooter.x - goalX, shooter.y - 34) : null };
-    }
-  }
-  if (scored) memo.shot = null;
+  const newShot = [homeId, awayId].find((id) => next.stats.shots[id].total > prev.stats.shots[id].total);
+  // Resolve the previous attempt before a rebound/new shot replaces its memo.
+  if (scored && !newShot) memo.shot = null;
   if (memo.shot) {
     const { teamId, kicker, tick, kickerId, dist } = memo.shot;
     const other = teamId === homeId ? awayId : homeId;
     const saved = sum2(next.stats.saves[other]) > sum2(prev.stats.saves[other]);
     const owner = next.ball.ownerId ? next.players.find((p) => p.id === next.ball.ownerId) : null;
-    const over = next.ball.restartKind || (owner && owner.teamId !== teamId && owner.role !== 'GK') || next.tick - tick > 30;
-    if (saved || (owner && owner.role === 'GK' && owner.teamId !== teamId)) {
+    const over = next.ball.shotTeamId !== teamId || newShot || next.ball.restartKind || next.period !== prev.period || next.tick - tick > 30;
+    if (saved || (!newShot && owner && owner.role === 'GK' && owner.teamId !== teamId)) {
       say('save', 'save', { p: kicker }, { sound: 'applause', priority: 2, playerId: kickerId, teamId, dist });
       memo.shot = null;
     } else if (over) {
-      say('miss', 'miss', { p: kicker }, { sound: 'ooh', priority: 2, playerId: kickerId, teamId, dist });
+      say('miss', 'shotEnded', { p: kicker }, { sound: 'ooh', priority: 2, playerId: kickerId, teamId, dist });
       memo.shot = null;
     }
+  }
+  if (newShot && !scored) {
+    const shooter = next.ball.kickerId ? next.players.find((p) => p.id === next.ball.kickerId) : null;
+    const goalX = shooter ? (shooter.attacksRight ? 105 : 0) : null;
+    memo.shot = { teamId: newShot, kickerId: next.ball.kickerId ?? null, kicker: name(next.ball.kickerId) || ctx.team(newShot), tick: next.tick, dist: shooter ? Math.hypot(shooter.x - goalX, shooter.y - 34) : null };
   }
 
   // Peluit wasit (pelanggaran, kartu, penalti, offside).

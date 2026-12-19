@@ -6,7 +6,7 @@
 //   kiper  : seberapa siap kiper menjangkau jalur tembakan
 // Tembak kalau kualitas ≥ ambang (ambangnya lebih rendah saat ditekan).
 //
-// Bidikan diarahkan ke sisi gawang yang jauh dari kiper, sedikit di dalam tiang.
+// Bidikan menilai kedua sisi gawang, sedikit di dalam tiang; jika setara pilih sisi jauh kiper.
 // Eksekusinya diberi meleset acak yang besarnya diturunkan dari stat Finishing
 // (lihat skill.js, baris shotSpread). SHOT_SPREAD hanya cadangan.
 // Di tahap blunder, besar meleset ini akan diturunkan dari stat Finishing.
@@ -19,8 +19,8 @@ import { laneMargin, laneOccupied } from './passing.js';
 export const SHOT_SPEED = 25; // m/s, cadangan bila penembak tidak diketahui
 
 // Tenaga tendangan (28 Okt): laju tembakan dari Finishing (teknik) dan Kekuatan.
-// Stat 12 ≈ 25,5 m/s, sama dengan sebelumnya; stat 20 → 28,5 m/s.
-export const SHOT_POWER = Object.freeze({ min: 21.5, max: 28.5, finishingWeight: 0.6, strengthWeight: 0.4 });
+// Stat 12 ≈ 26,3 m/s; stat 20 → 29,5 m/s.
+export const SHOT_POWER = Object.freeze({ min: 22, max: 29.5, finishingWeight: 0.6, strengthWeight: 0.4 });
 
 // Pandangan kiper terhalang (28 Okt): pemain lapangan (siapa pun) di jalur tembakan,
 // cukup jauh dari kiper, membuat kiper terlambat melihat bola.
@@ -134,40 +134,35 @@ export function evaluateShot({
   const angle = goalAngle(origin, attacksRight);
   if (angle < MIN_SHOT_ANGLE) return null;
 
-  // Bidik sisi gawang yang jauh dari kiper.
+  // Sisi jauh dari kiper menjadi pilihan pertama jika kualitas sama.
   const keeper = opponents.find((p) => p.role === 'GK') ?? null;
   const inner = PITCH.goalWidth / 2 - POST_INSET;
   const keeperY = keeper ? keeper.y : mid;
-  const aimY = keeperY <= mid ? mid + inner : mid - inner;
-  const aim = { x: goalX, y: aimY };
-
-  const aimDistance = distance(origin, aim);
-  const ballTime = timeToTravel(aimDistance, shotSpeed);
-  if (!Number.isFinite(ballTime)) return null;
-
+  const farSide = keeperY <= mid ? 1 : -1;
   const outfield = opponents.filter((p) => p.role !== 'GK');
-  const blockMargin = laneMargin(origin, aim, shotSpeed, outfield);
-  // Kiper dicek di sepanjang jalur, bukan hanya di titik bidikan:
-  // kiper bisa memotong bola di mana saja selama masih di kotaknya.
-  const screened = isScreened(origin, aim, keeper, screeners);
-  const seenKeeper =
-    keeper && screened
-      ? { ...keeper, profile: { ...keeper.profile, reaction: (keeper.profile?.reaction ?? 0.3) + SCREEN.delay } }
-      : keeper;
-  const keeperMargin = keeper ? laneMargin(origin, aim, shotSpeed, [seenKeeper]) : Infinity;
-
-  // Lawan yang sudah berdiri di jalur = bola pasti mengenainya.
-  const outfieldOnLane = laneOccupied(origin, aim, outfield);
-  const keeperOnLane = keeper ? laneOccupied(origin, aim, [keeper]) : false;
-
-  const quality =
-    angle *
-    (outfieldOnLane ? 0 : blockFactor(blockMargin)) *
-    (keeperOnLane ? KEEPER_ON_LANE_FACTOR : keeperFactor(keeperMargin));
   const threshold = (pressured ? PRESSURED_SHOT_QUALITY_THRESHOLD : SHOT_QUALITY_THRESHOLD) * thresholdScale;
-  const shouldShoot = quality >= threshold;
-
-  return { aim, angle, distance: toGoal, blockMargin, keeperMargin, quality, shouldShoot, screened, speed: shotSpeed };
+  // Evaluate both sides. The opposite side of the keeper remains the tie-breaker,
+  // but an open near-post lane is preferable to a blocked far-post shot.
+  let best = null;
+  for (const side of [farSide, -farSide]) {
+    const aim = { x: goalX, y: mid + side * inner };
+    if (!Number.isFinite(timeToTravel(distance(origin, aim), shotSpeed))) continue;
+    const blockMargin = laneMargin(origin, aim, shotSpeed, outfield);
+    const screened = isScreened(origin, aim, keeper, screeners);
+    const seenKeeper =
+      keeper && screened
+        ? { ...keeper, profile: { ...keeper.profile, reaction: (keeper.profile?.reaction ?? 0.3) + SCREEN.delay } }
+        : keeper;
+    const keeperMargin = keeper ? laneMargin(origin, aim, shotSpeed, [seenKeeper]) : Infinity;
+    const outfieldOnLane = laneOccupied(origin, aim, outfield);
+    const keeperOnLane = keeper ? laneOccupied(origin, aim, [keeper]) : false;
+    const quality = angle *
+      (outfieldOnLane ? 0 : blockFactor(blockMargin)) *
+      (keeperOnLane ? KEEPER_ON_LANE_FACTOR : keeperFactor(keeperMargin));
+    const candidate = { aim, angle, distance: toGoal, blockMargin, keeperMargin, quality, shouldShoot: quality >= threshold, screened, speed: shotSpeed };
+    if (!best || candidate.quality > best.quality) best = candidate;
+  }
+  return best;
 }
 
 // Arah tendangan setelah diberi meleset. Mengembalikan kecepatan bola

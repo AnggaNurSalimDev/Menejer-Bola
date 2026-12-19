@@ -19,7 +19,7 @@ export const GROUP = Object.freeze({
   maxPerZone: 4,
   maxGroups: 16,
   // Satuan sama dengan nilai operan di passing.js (keamanan 1,0 per detik selisih; balik ke pemberi −0,6).
-  passBonus: 0.5,
+  passBonus: 0.9,
   thirdManBonus: 0.3,
 });
 

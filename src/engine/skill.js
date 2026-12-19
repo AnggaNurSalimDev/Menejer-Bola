@@ -12,8 +12,8 @@ import { STAT_MIN, STAT_MAX } from './stats.js';
 // tim kuat menang 16 dari 16 laga dan tim lemah hampir tidak pernah mencetak gol.
 export const BLUNDER = Object.freeze({
   // Passing: simpangan arah operan (radian) dan simpangan kekuatan (bagian dari laju).
-  passAngle: { worst: 0.1, best: 0.02, stat: 'passing' }, // ~5,7° … ~1,1°
-  passSpeed: { worst: 0.12, best: 0.03, stat: 'passing' },
+  passAngle: { worst: 0.09, best: 0.018, stat: 'passing' }, // ~5,7° … ~1,1°
+  passSpeed: { worst: 0.11, best: 0.027, stat: 'passing' },
 
   // Tempo (28 Okt): Passing → laju operan saat tiba di kaki rekan (m/s; operan tajam lebih sulit dipotong,
   // tetapi lebih sulit dikontrol penerima); Keputusan → pengali lama menahan bola sebelum melepasnya.
@@ -29,7 +29,7 @@ export const BLUNDER = Object.freeze({
   shotSpread: { worst: 0.11, best: 0.05, stat: 'finishing' }, // ~6,3° … ~2,9°
 
   // Keputusan: salah menilai keamanan operan (detik, simpangan baku).
-  riskMisjudge: { worst: 0.35, best: 0.06, stat: 'keputusan' },
+  riskMisjudge: { worst: 0.30, best: 0.05, stat: 'keputusan' },
 
   // Visi: operan terjauh yang masih terpikirkan (meter).
   passVision: { worst: 26, best: 42, stat: 'visi' },
