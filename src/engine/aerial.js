@@ -245,7 +245,7 @@ export function headerClearVelocity(player, rng, nearOwnLine = false) {
 
 // Umpan silang rendah yang diblok bek di dekat gawang sendiri (29 Okt): sebagian membelok ke
 // belakang/samping → sepak pojok (salah satu sumber pojok terbesar di dunia nyata).
-export const CROSS_BLOCK = Object.freeze({ chance: 0.4, ownLine: 16 });
+export const CROSS_BLOCK = Object.freeze({ chance: 0.55, ownLine: 16 });
 
 export function crossBlockVelocity(player, rng) {
   const side = rng.chance(0.5) ? 1 : -1;

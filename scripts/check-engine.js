@@ -1985,9 +1985,12 @@ console.log('Skuad & pergantian pemain (8a)');
   }
   check('antrian babak 1 tidak dijalankan selama babak 1', errs.slice(0, 1));
   while (s.period === 'first') s = sim.step();
+  // Kartu merah dapat mengubah bentuk tim; pengganti mewarisi slot aktual saat pergantian,
+  // bukan slot awal pertandingan. Tetap harus benar-benar mengganti id dan slot 2 dimensi.
+  const currentSlot = s.players.find((p) => p.id === outP.id)?.slot;
   s = sim.startSecondHalf();
   const entered = s.players.find((p) => p.id === inP.id);
-  check('dijalankan saat babak 2 dimulai, mengambil slot pemain keluar', entered && !s.players.some((p) => p.id === outP.id) && entered.slot.lane === outP.slot.lane ? [] : ['tidak terganti']);
+  check('dijalankan saat babak 2 dimulai, mengambil slot pemain keluar', currentSlot && entered && !s.players.some((p) => p.id === outP.id) && entered.slot.lane === currentSlot.lane && entered.slot.depth === currentSlot.depth ? [] : ['tidak terganti atau slot salah']);
   check('state valid setelah pergantian', validateMatchState(s));
   // Babak 2: diantrikan saat bola hidup → baru masuk di bola mati berikutnya.
   const out2 = s.players.find((p) => p.teamId === 'home' && p.role === 'CM');
