@@ -12,7 +12,7 @@ import { distance } from './pitch.js';
 import { STAT_MIN, STAT_MAX } from './stats.js';
 
 export const TACKLE_RANGE = 1.6; // meter
-export const TACKLE_ATTEMPT_CHANCE = 0.1; // peluang mencoba per tick saat dalam jangkauan
+export const TACKLE_ATTEMPT_CHANCE = 0.21; // peluang mencoba per tick saat dalam jangkauan
 // Penggiring yang berlari LURUS KE ARAH bek (2 Nov, ditemukan lewat Strategi detil: skrip "giring
 // masuk kotak" menang 72%): bek yang sudah siap lebih mudah merebut bola dari pemain yang datang
 // ke arahnya. AI biasa jarang begini (menggiring menjauhi tekanan), jadi efek umumnya kecil.

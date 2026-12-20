@@ -31,7 +31,7 @@ export function catchChance(ballSpeed, keeper = null) {
 // Tepisan melebar (29 Okt): dulu tepisan SELALU kembali ke lapangan, sehingga sepak pojok hampir
 // tidak pernah terjadi (~0,1 per laga; nyata ~10). Kini sebagian tepisan didorong melebar ke samping
 // gawang → keluar lewat garis gawang → sepak pojok.
-export const PARRY_WIDE_CHANCE = 0.4;
+export const PARRY_WIDE_CHANCE = 0.52;
 
 // Arah defleksi ke samping mulut gawang. Titik tuju berada di garis gawang, tetapi
 // laju mengikuti momentum asli; gesekan dan pemain lain tetap menentukan bola keluar.
@@ -50,7 +50,7 @@ export function wideDeflection(point, attacksRight, speed, rng) {
 export function parryVelocity(keeper, ballSpeed, rng, ballY = null, ballX = null) {
   const base = keeper.attacksRight ? 0 : Math.PI;
   if (rng.chance(PARRY_WIDE_CHANCE)) {
-    return wideDeflection({ x: ballX ?? keeper.x ?? (keeper.attacksRight ? 3 : PITCH.length - 3), y: ballY ?? keeper.y }, keeper.attacksRight, ballSpeed * rng.range(0.4, 0.6), rng);
+    return wideDeflection({ x: ballX ?? keeper.x ?? (keeper.attacksRight ? 3 : PITCH.length - 3), y: ballY ?? keeper.y }, keeper.attacksRight, ballSpeed * rng.range(0.45, 0.65), rng);
   }
   const angle = base + rng.range(-PARRY_SPREAD, PARRY_SPREAD);
   const speed = ballSpeed * rng.range(PARRY_SPEED_MIN, PARRY_SPEED_MAX);

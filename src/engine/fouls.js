@@ -16,8 +16,8 @@ import { PITCH, distance, forwardOf } from './pitch.js';
 
 export const FOUL = Object.freeze({
   // Dasar: tekel yang KALAH duel jauh lebih sering jadi pelanggaran daripada yang menang.
-  beatenBase: 0.55,
-  wonBase: 0.08,
+  beatenBase: 0.59,
+  wonBase: 0.10,
   // Kecerobohan 1 … 20 → pengali.
   recklessness: Object.freeze({ low: 0.5, high: 1.7 }),
   // Emosi panas: tambahan pengali × agitation × (Temperamen ternormalkan).
@@ -33,7 +33,7 @@ export const FOUL = Object.freeze({
   cautionErosion: 0.7,
   // Di kotak penalti sendiri bek jauh lebih hati-hati (satu kesalahan = penalti). Uji 29 Okt:
   // tanpa ini 1,4 penalti per laga (sepak bola nyata ~0,3). Pengali dari Keputusan 1 … 20.
-  boxAttempt: Object.freeze({ low: 0.6, high: 0.4 }),
+  boxAttempt: Object.freeze({ low: 0.49, high: 0.30 }),
   boxFoul: Object.freeze({ low: 0.4, high: 0.15 }),
 });
 
@@ -47,10 +47,10 @@ export const CARD = Object.freeze({
 
 export const REFEREE_VIEW = Object.freeze({
   clearDistance: 12, // meter: dalam jarak ini wasit hampir pasti melihat
-  fadePerMeter: 0.012, // peluang terlihat turun per meter setelah itu
-  minSee: 0.45,
+  fadePerMeter: 0.007, // peluang terlihat turun per meter setelah itu
+  minSee: 0.65,
   // Pelanggaran ringan (tanpa kartu) baru ditiup bila wasit cukup tegas.
-  softCall: Object.freeze({ low: 0.6, high: 0.95 }),
+  softCall: Object.freeze({ low: 0.78, high: 0.98 }),
 });
 
 export const ADVANTAGE = Object.freeze({
@@ -165,7 +165,7 @@ export const RED = Object.freeze({
   secondYellowLeniency: 0.35,
   // Menggagalkan peluang gol (DOGSO): pemain terakhir melanggar penyerang yang menuju gawang,
   // di luar kotak penalti (di dalam kotak: penalti + kuning).
-  dogsoGoalDistance: 36, // meter dari gawang
+  dogsoGoalDistance: 28, // meter dari gawang
   dogso: Object.freeze({ low: 0.5, high: 0.9 }), // menurut Ketegasan wasit
   // Pelanggaran sangat keras (serious foul play): jarang, naik dengan Kecerobohan, emosi, dari belakang.
   seriousBase: 0.0015,
@@ -180,7 +180,11 @@ export const RED = Object.freeze({
 export function isDogso(tackler, holder, players, inBox, breakaway = false) {
   if (inBox) return false;
   const goal = { x: holder.attacksRight ? PITCH.length : 0, y: PITCH.width / 2 };
-  if (distance(holder, goal) > RED.dogsoGoalDistance) return false;
+  if (distance(holder, goal) > RED.dogsoGoalDistance || Math.abs(holder.y - goal.y) > 18) return false;
+  // DOGSO mensyaratkan arah umum menuju gawang, bukan pemain terakhir yang berlari menjauh.
+  const speed = Math.hypot(holder.vx ?? 0, holder.vy ?? 0);
+  const toward = ((holder.vx ?? 0) * (goal.x - holder.x) + (holder.vy ?? 0) * (goal.y - holder.y));
+  if (speed > 1 && toward <= 0) return false;
   return breakaway || isLastMan(tackler, holder, players);
 }
 

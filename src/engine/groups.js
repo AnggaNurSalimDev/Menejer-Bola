@@ -20,8 +20,8 @@ export const GROUP = Object.freeze({
   maxGroups: 16,
   // Satuan nilai operan (passing.js). Bobot ×1,6 mengikuti kenaikan bobot keamanan,
   // agar instruksi kelompok tetap terasa tanpa memaksa keberhasilan operan.
-  passBonus: 1.44,
-  thirdManBonus: 0.48,
+  passBonus: 1.62,
+  thirdManBonus: 0.54,
 });
 
 export function groupErrors(groups) {
