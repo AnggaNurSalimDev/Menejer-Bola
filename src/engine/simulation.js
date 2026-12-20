@@ -366,7 +366,7 @@ function clearVelocity(holder, ball, rng, scale) {
     sideSign * rng.range(CLEAR_MIN_ANGLE, CLEAR_MAX_ANGLE) +
     rng.normal(0, blunder(holder, 'passAngle') * scale);
   const speed = Math.min(MAX_KICK_SPEED, rng.range(CLEAR_MIN_SPEED, CLEAR_MAX_SPEED));
-  if (forwardOf(ball, holder.attacksRight) <= 8 && rng.chance(0.4)) {
+  if (forwardOf(ball, holder.attacksRight) <= PITCH.penaltyAreaDepth && rng.chance(0.4)) {
     return wideDeflection(ball, holder.attacksRight, speed * 0.65, rng);
   }
   return { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed };
@@ -384,6 +384,7 @@ const BALL_PICKUP_RADIUS = 5; // meter: pemain sedekat ini memungut sendiri bola
 const CORNER_WINDOW_TICKS = 65; // 6,5 detik sejak eksekusi, berakhir lebih dini jika lawan menguasai bola/bola mati
 const CROSS_AIM_MIN_DEPTH = 4; // m dari garis gawang
 const CROSS_AIM_MAX_DEPTH = 15;
+const LOW_CROSS = Object.freeze({ depth: 20, minDistance: 7, maxDistance: 28, arrival: 8.5, chance: 0.65 });
 const CROSS_AIM_TOWARD_GOAL = 1.5; // m: bidik sedikit di depan sasaran, ke arah gawang
 // Penyerang yang menyerbu kotak saat umpan silang akan / sedang datang.
 const BOX_RUN_ROLES = Object.freeze(['ST', 'LW', 'RW', 'LM', 'RM', 'AM', 'CM']);
@@ -403,6 +404,13 @@ export function inCrossZone(ball, attacksRight) {
   return (
     depthToGoalLine(ball, attacksRight) <= CROSS_ZONE_DEPTH && Math.abs(ball.y - PITCH.width / 2) >= CROSS_ZONE_MIN_WIDE
   );
+}
+
+export function shouldLowCross(ball, aim, holder, rng) {
+  const d = distance(ball, aim);
+  return depthToGoalLine(ball, holder.attacksRight) <= LOW_CROSS.depth &&
+    d >= LOW_CROSS.minDistance && d <= LOW_CROSS.maxDistance &&
+    rng.chance(LOW_CROSS.chance);
 }
 
 function atCornerSpot(ball, attacksRight) {
@@ -610,6 +618,15 @@ function decideHolder(holder, ball, players, rng, match) {
         if (target) return { type: 'cross', aim: target.aim, context, freeKick: true };
       }
     }
+    const options = evaluatePassOptions({ holder, origin: ball, teammates: players.filter(p => p.teamId === holder.teamId),
+      opponents, attacksRight: holder.attacksRight, previousOwnerId: null, rng, directness: 1 }).filter(o => !o.through);
+    const pick = options.find(o => o.safe) ?? options[0];
+    if (pick) return { type: 'pass', option: pick, context };
+    // No available ground target: legally deliver into space toward a teammate.
+    const mate = players.filter(p => p.teamId === holder.teamId && p.id !== holder.id)
+      .sort((a,b) => distance(a, ball) - distance(b,ball) || a.id.localeCompare(b.id))[0];
+    if (mate && distance(mate, ball) > 1) return { type: 'pass', option: {receiver: mate, target: {x:mate.x,y:mate.y}, speed: passSpeedForDistance(distance(mate,ball)), safe:false, through:false}, context };
+    return null;
   }
 
   // Lemparan ke dalam (10 Nov, masukan pengguna: pelempar sempat "menendang" bola jauh ke kotak):
@@ -695,7 +712,7 @@ function decideHolder(holder, ball, players, rng, match) {
   const group = match.groupOf?.[holder.teamId] ?? null;
   // Kecenderungan umpan silang dari filosofi pelatih.
   const crossChance = Math.min(MAX_CROSS_CHANCE, match.philosophies[holder.teamId].crossPreference * (match.crossScale?.[holder.teamId] ?? 1));
-  if (cross && rng.chance(crossChance)) {
+  if (cross && rng.chance(Math.min(MAX_CROSS_CHANCE, crossChance * (depthToGoalLine(ball, holder.attacksRight) <= 20 ? 1.25 : 1)))) {
     return { type: 'cross', aim: cross.aim, context };
   }
 
@@ -721,6 +738,8 @@ function decideHolder(holder, ball, players, rng, match) {
     ? options.find(o => o.safe && forwardOf(o.target, holder.attacksRight) >= forwardOf(ball, holder.attacksRight) - 8)
     : null;
   const best = safeExit ?? preferred;
+  if (forwardOf(ball, holder.attacksRight) <= PITCH.penaltyAreaDepth && canSafetyClear(holder, ball, pressured, options.some(o=>o.safe)) &&
+      rng.chance(safetyClearChance(holder))) return { type: 'safetyClear', context, pressured };
   // Bola lambung ke belakang garis (31 Okt): untuk pelari yang sedang berlari, bila terobosan tanah
   // tidak aman dan ruang di belakang garis lapang (hukuman garis bek tinggi).
   if (runnerAvailable && holder.role !== 'GK' && !(best?.through && best.safe)) {
@@ -893,11 +912,12 @@ function gainControl(ball, controller, stats, rng, note, tempo = 1) {
   }
 
   const isKeeper = controller.role === 'GK';
+  const placedFreeKick = isRestart && ball.restartKind === 'freeKick';
   return {
     ...ball,
-    ...ballAtFeet(controller),
-    vx: controller.vx,
-    vy: controller.vy,
+    ...(placedFreeKick ? { x: ball.x, y: ball.y } : ballAtFeet(controller)),
+    vx: placedFreeKick ? 0 : controller.vx,
+    vy: placedFreeKick ? 0 : controller.vy,
     ownerId: controller.id,
     heldTicks: 0,
     holdTarget: isKeeper
@@ -944,13 +964,26 @@ export function goalLineCrossing(from, to) {
   return null;
 }
 
+export function firstBoundaryCrossing(from, to) {
+  const goal = goalLineCrossing(from, to);
+  let first = goal ? { ...goal, x: goal.lineX, kind: 'endline' } : null;
+  for (const lineY of [0, PITCH.width]) {
+    const crosses = lineY === 0 ? from.y >= 0 && to.y < 0 : from.y <= lineY && to.y > lineY;
+    if (!crosses) continue;
+    const u = (lineY - from.y) / (to.y - from.y);
+    if (!first || u < first.u) first = { kind: 'touchline', lineY, x: from.x + (to.x - from.x) * u, y: lineY, u };
+  }
+  return first;
+}
+
 // Bola keluar: diberikan ke lawan dari tim yang terakhir menyentuh.
 //   lewat garis samping              → lemparan ke dalam (versi sederhana) di titik keluar
 //   lewat garis gawang, milik bertahan → tendangan gawang dari tepi kotak gawang
 //   lewat garis gawang, milik penyerang → sepak pojok
 function restartFromOut(ball, from, outPoint, teams, teamIds) {
   const restartTeamId = teamIds.find((id) => id !== ball.lastTouchTeamId) ?? teamIds[0];
-  const crossing = goalLineCrossing(from, outPoint);
+  const boundary = firstBoundaryCrossing(from, outPoint);
+  const crossing = boundary?.kind === 'endline' ? boundary : null;
   const mid = PITCH.width / 2;
   let spot;
   let restartKind = 'throwIn';
@@ -971,7 +1004,7 @@ function restartFromOut(ball, from, outPoint, teams, teamIds) {
       };
     }
   } else {
-    spot = clampToPitch(outPoint, RESTART_INSET);
+    spot = clampToPitch(boundary ?? outPoint, RESTART_INSET);
   }
 
   return {
@@ -1015,7 +1048,7 @@ export const FREE_KICK = Object.freeze({
   minShotAngle: 0.22, // radian sudut gawang yang terlihat
   shotChance: 0.7, // peluang memilih tembakan langsung saat syarat terpenuhi
   shotSpreadScale: 1.4, // lebih sulit dari tembakan biasa
-  arrivalHeight: 1.6, // meter: bola melewati pagar dan turun di bawah mistar
+  arrivalHeight: 2.0, // meter: bola melewati pagar dan turun di bawah mistar
 });
 
 // ---- Penalti (dimajukan dari 7c, 29 Okt) -------------------------------------
@@ -2143,7 +2176,7 @@ export function createSimulation(home, away, seed, options = {}) {
       // Pemain yang sudah dikartu kuning lebih jarang mencoba tekel (fouls.js: cautionScale).
       // Eksekutor tendangan bebas yang sedang bersiap tidak boleh ditekel.
       const freeKickSetup =
-        (ball.setPieceKind === 'freeKick' && ball.heldTicks < FREE_KICK.holdTicks) || ball.setPieceKind === 'penalty' || ball.setPieceKind === 'throwIn' || ball.setPieceKind === 'corner';
+        ball.setPieceKind === 'freeKick' || ball.setPieceKind === 'penalty' || ball.setPieceKind === 'throwIn' || ball.setPieceKind === 'corner';
       const tackler =
         isKeeperHandling(holder, ball) || freeKickSetup
           ? null
@@ -2317,8 +2350,12 @@ export function createSimulation(home, away, seed, options = {}) {
             throw new Error(`umpan silang di luar zona oleh ${holder.id}`);
           }
           stats.crosses[holder.teamId].attempted += 1;
-          const v = crossVelocity(ball, decision.aim, holder, rng, blunderScale(holder, decision.context));
-          ball = releaseBall(ball, holder, { vx: v.vx, vy: v.vy }, { vz: v.vz, crossTeamId: holder.teamId });
+          const scale = blunderScale(holder, decision.context);
+          const low = setPiece === null && shouldLowCross(ball, decision.aim, holder, rng);
+          const v = low
+            ? passVelocity(ball, { target: decision.aim, speed: passSpeedForDistance(distance(ball, decision.aim), LOW_CROSS.arrival) }, holder, rng, scale)
+            : crossVelocity(ball, decision.aim, holder, rng, scale);
+          ball = releaseBall(ball, holder, { vx: v.vx, vy: v.vy }, { vz: low ? 0 : v.vz, crossTeamId: holder.teamId });
           ballReleasedBy = holder.id;
         } else if (decision?.type === 'switch') {
           if (holder.role === 'GK') throw new Error(`umpan pindah sisi oleh kiper ${holder.id}`);
@@ -2400,10 +2437,14 @@ export function createSimulation(home, away, seed, options = {}) {
         const keeperHolding = isKeeperHandling(owner, ball);
         // Tendangan bebas yang sedang disiapkan: lawan tidak menekan eksekutor.
         const freeKickSetup =
-          (ball.setPieceKind === 'freeKick' && ball.heldTicks < FREE_KICK.holdTicks) || ball.setPieceKind === 'penalty';
+          ball.setPieceKind === 'freeKick' || ball.setPieceKind === 'penalty';
         // Mentalitas bertahan: tidak menekan tinggi, biarkan lawan memegang bola di separuhnya.
-        if (owner.teamId !== id && !keeperHolding && !freeKickSetup && pressAllowedAt(styles[id], owner, team.attacksRight)) {
-          pick = pickPresser(own, owner, team.attacksRight, team.chaserId);
+        if (owner.teamId !== id && !keeperHolding && !freeKickSetup) {
+          // A low press still challenges an opponent who enters an occupied zone;
+          // it does not send a player across the pitch to chase outside that zone.
+          const permitted = pressAllowedAt(styles[id], owner, team.attacksRight);
+          const nearby = styles[id].pressZone < 1 ? own.filter(p => p.role !== 'GK' && distance(p, owner) <= 5) : [];
+          if (permitted || nearby.length) pick = pickPresser(permitted ? own : nearby, owner, team.attacksRight, team.chaserId);
         }
       } else if (ball.restartTeamId !== null && ball.restartTeamId !== id) {
         pick = null; // bola mati milik lawan: tunggu
@@ -2545,7 +2586,7 @@ export function createSimulation(home, away, seed, options = {}) {
         const opponentsOfHolder = prev.players.filter((p) => p.teamId !== player.teamId);
         const laneBlocker = shotLaneBlocker(ball, opponentsOfHolder, team.attacksRight);
         const scriptOrder = team.script?.order;
-        if (ball.setPieceKind === 'corner') {
+        if (ball.setPieceKind === 'corner' || ball.setPieceKind === 'freeKick') {
           target = { x: player.x, y: player.y };
         } else if (scriptOrder?.type === 'giring') {
           target = scriptOrder.pitchPoint;
@@ -2889,7 +2930,8 @@ export function createSimulation(home, away, seed, options = {}) {
       // Penalti baru ditiup di tick ini: bola tetap mati di titik penalti.
     } else if (ball.ownerId !== null) {
       const holder = players.find((p) => p.id === ball.ownerId);
-      ball = { ...ball, ...ballAtFeet(holder), vx: holder.vx, vy: holder.vy };
+      if (ball.setPieceKind === 'freeKick') ball = { ...ball, vx: 0, vy: 0 };
+      else ball = { ...ball, ...ballAtFeet(holder), vx: holder.vx, vy: holder.vy };
     } else if (ball.restartTeamId === null && isAirborne(ball)) {
       // Bola di udara: hanya kepala (atau tangan kiper) yang menjangkau; jatuh rendah = kaki.
       const from = { x: ball.x, y: ball.y };
@@ -2899,12 +2941,12 @@ export function createSimulation(home, away, seed, options = {}) {
       // Pagar betis bisa memblokir lintasan nyata, bukan otomatis dilewati bola.
       const canTouch = (p) => !(p.id === ball.kickerId && ball.kickCooldown > 0);
       const candidates = aerialCandidates(ball, flight, DT, players, canTouch);
-      const crossing = goalLineCrossing(from, flight);
+      const crossing = firstBoundaryCrossing(from, flight);
       const first = candidates.reduce((best, c) => best === null || c.u < best.u ? c : best, null);
       const firstContact = first?.u ?? Infinity;
 
       if (crossing && crossing.u < firstContact) {
-        if (isBetweenPosts(crossing.y) && heightAt(ball, DT, crossing.u) <= AERIAL.crossbar) {
+        if (crossing.kind === 'endline' && isBetweenPosts(crossing.y) && heightAt(ball, DT, crossing.u) <= AERIAL.crossbar) {
           scoreGoal(crossing);
         } else {
           stats.outOfPlay += 1;
@@ -2934,7 +2976,7 @@ export function createSimulation(home, away, seed, options = {}) {
         }
       } else if (candidates.length > 0) {
         // Yang berduel: pemain yang menjangkau bola di saat paling awal (±0,3 langkah).
-        const contest = candidates.filter((c) => c.u <= firstContact + 0.3);
+        const contest = candidates.filter((c) => c.u <= firstContact + 0.3 && (!crossing || c.u <= crossing.u));
         const winner = resolveAerial(contest, rng, (p) => physicalScale(p, conditionContext(p, players, match)));
         if (ball.offsideFlagIds.includes(winner.player.id)) {
           callOffside(winner.player);
@@ -2988,12 +3030,17 @@ export function createSimulation(home, away, seed, options = {}) {
           !(p.id === ball.kickerId && ball.kickCooldown > 0) &&
           (ball.restartTeamId === null || p.teamId === ball.restartTeamId),
       );
-      const crossing = goalLineCrossing(from, rolled);
-      const isGoal = crossing && isBetweenPosts(crossing.y) && (!touch || crossing.u < touch.u);
-      if (!isGoal && touch) noteMissedOffside(touch.player);
+      const crossing = firstBoundaryCrossing(from, rolled);
+      const outFirst = crossing && (!touch || crossing.u < touch.u);
+      if (!outFirst && touch) noteMissedOffside(touch.player);
 
-      if (isGoal) {
-        scoreGoal(crossing);
+      if (outFirst) {
+        if (crossing.kind === 'endline' && isBetweenPosts(crossing.y)) scoreGoal(crossing);
+        else {
+          stats.outOfPlay += 1;
+          ball = restartFromOut(ball, from, rolled, teams, teamIds);
+          startRestart(rolled);
+        }
       } else if (touch && ball.offsideFlagIds.includes(touch.player.id)) {
         callOffside(touch.player);
       } else if (touch && isShotReachingKeeper(ball, touch.player, from)) {
@@ -3063,6 +3110,7 @@ export function createSimulation(home, away, seed, options = {}) {
         ball = markPlay(ball, player, players, false, prev.officials);
         startReactions(player.id);
       } else if (touch) {
+        if (ball.crossTeamId === touch.player.teamId) stats[ball.overTop ? 'overTop' : ball.switchPlay ? 'switches' : ball.longBall ? 'longBalls' : 'crosses'][touch.player.teamId].won += 1;
         endCornerPhase(touch.player.teamId);
         ball = gainControl(ball, touch.player, stats, rng, note, tempoOf(touch.player));
         // Tugas pemain mengikuti pergantian penguasaan di tick yang sama.

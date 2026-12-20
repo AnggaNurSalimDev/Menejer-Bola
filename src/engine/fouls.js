@@ -34,7 +34,7 @@ export const FOUL = Object.freeze({
   // Di kotak penalti sendiri bek jauh lebih hati-hati (satu kesalahan = penalti). Uji 29 Okt:
   // tanpa ini 1,4 penalti per laga (sepak bola nyata ~0,3). Pengali dari Keputusan 1 … 20.
   boxAttempt: Object.freeze({ low: 0.49, high: 0.30 }),
-  boxFoul: Object.freeze({ low: 0.4, high: 0.15 }),
+  boxFoul: Object.freeze({ low: 0.34, high: 0.12 }),
 });
 
 export const CARD = Object.freeze({

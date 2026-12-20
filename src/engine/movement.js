@@ -21,8 +21,8 @@ export function deriveMovementProfile(stats) {
 
   // Rentang sengaja sempit (disempitkan di tahap 5 setelah uji ablasi):
   // rentang lebar membuat tim yang sedikit lebih cepat selalu menang duel bola.
-  const maxSpeed = 7.3 + 1.4 * normalize(stats.kecepatan); // 7,3–8,7 m/s
-  const maxAccel = 3.4 + 1.2 * normalize(stats.akselerasi); // 3,4–4,6 m/s²
+  const maxSpeed = 7.5 + 1.0 * normalize(stats.kecepatan); // 7,5–8,5 m/s
+  const maxAccel = 3.55 + 0.9 * normalize(stats.akselerasi); // 3,55–4,45 m/s²
   const turnAccel = maxAccel * (0.6 + 0.4 * normalize(stats.kelincahan)); // 60–100% dari maxAccel
 
   // Otak: waktu reaksi dari Antisipasi; jangkauan tangan dari Refleks (khusus kiper).

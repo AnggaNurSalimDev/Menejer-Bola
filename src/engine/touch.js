@@ -36,5 +36,5 @@ export function findController(from, to, players, canControl) {
 
   // u ikut dikembalikan supaya pemanggil bisa membandingkan urutan kejadian
   // (misalnya: bola melewati garis gawang dulu, atau tersentuh kiper dulu?).
-  return best ? { player: best.player, u: best.u } : null;
+  return best ? { player: best.player, u: best.u, point: { x: from.x + sx * best.u, y: from.y + sy * best.u } } : null;
 }
