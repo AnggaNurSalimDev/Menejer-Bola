@@ -37,7 +37,7 @@ export const WIDTH_OPTIONS = Object.freeze({ sempit: 1.15, normal: 1.35, lebar: 
 export const LINE_OPTIONS = Object.freeze({
   // restShift (7 Nov, diagnosis blok rendah): garis belakang tetap di belakang saat menguasai bola
   // ("rest defense") — 88% tembakan ke gawang blok rendah datang ≤ 10 dtk setelah ia kehilangan bola.
-  rendah: Object.freeze({ shift: -4, compact: 0.8, coverRange: 36, restShift: -8 }),
+  rendah: Object.freeze({ shift: -4, compact: 0.9, coverRange: 30, restShift: -8, depthCompact: 0.78 }),
   normal: Object.freeze({ shift: 0, compact: 1, coverRange: 0 }),
   tinggi: Object.freeze({ shift: 5, compact: 1, coverRange: 0 }),
 });
@@ -233,6 +233,7 @@ export function teamStyle(tactics, sinceLoss = Infinity, sinceWin = Infinity) {
     attackOnly: false,
     defendOnly: true,
     compact: line.compact,
+    depthCompact: line.depthCompact ?? 1,
     coverRange: line.coverRange,
     pressZone,
     widthAttack: WIDTH_OPTIONS[tactics.inPossession.width] * FOCUS_OPTIONS[tactics.inPossession.focus ?? 'seimbang'].squeeze,

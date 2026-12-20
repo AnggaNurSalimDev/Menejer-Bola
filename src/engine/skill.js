@@ -26,7 +26,7 @@ export const BLUNDER = Object.freeze({
   heavyTouchPer10ms: { worst: 0.12, best: 0.01, stat: 'kontrol' },
 
   // Finishing: simpangan arah tembakan (radian).
-  shotSpread: { worst: 0.11, best: 0.05, stat: 'finishing' }, // ~6,3° … ~2,9°
+  shotSpread: { worst: 0.10, best: 0.06, stat: 'finishing' }, // ~5,7° … ~3,4°
 
   // Keputusan: salah menilai keamanan operan (detik, simpangan baku).
   riskMisjudge: { worst: 0.30, best: 0.05, stat: 'keputusan' },
@@ -35,7 +35,7 @@ export const BLUNDER = Object.freeze({
   passVision: { worst: 26, best: 42, stat: 'visi' },
 
   // Antisipasi: waktu reaksi setelah bola berpindah (detik).
-  reaction: { worst: 0.39, best: 0.23, stat: 'antisipasi' },
+  reaction: { worst: 0.36, best: 0.26, stat: 'antisipasi' },
 
   // Posisi: pengali ketatnya menjaga lawan.
   markingTightness: { worst: 0.7, best: 1.08, stat: 'posisi' },
@@ -44,7 +44,7 @@ export const BLUNDER = Object.freeze({
   headerSpread: { worst: 0.16, best: 0.06, stat: 'duelUdara' }, // 2 Nov: 0,2/0,08 → 0,16/0,06 (sundulan terlalu meleset)
 
   // Kiper — Refleks: jangkauan di kotak sendiri (meter); Tangkapan: geseran peluang tangkap.
-  keeperReach: { worst: 1.6, best: 2.0, stat: 'refleks' },
+  keeperReach: { worst: 1.68, best: 1.92, stat: 'refleks' },
   catchBonus: { worst: -0.15, best: 0.12, stat: 'tangkapan' },
 });
 

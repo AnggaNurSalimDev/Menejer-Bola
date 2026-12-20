@@ -19,8 +19,8 @@ import { laneMargin, laneOccupied } from './passing.js';
 export const SHOT_SPEED = 25; // m/s, cadangan bila penembak tidak diketahui
 
 // Tenaga tendangan (28 Okt): laju tembakan dari Finishing (teknik) dan Kekuatan.
-// Stat 12 ≈ 26,3 m/s; stat 20 → 29,5 m/s.
-export const SHOT_POWER = Object.freeze({ min: 22, max: 29.5, finishingWeight: 0.6, strengthWeight: 0.4 });
+// Stat 12 ≈ 26,2 m/s; stat 20 → 28,5 m/s.
+export const SHOT_POWER = Object.freeze({ min: 23, max: 28.5, finishingWeight: 0.6, strengthWeight: 0.4 });
 
 // Pandangan kiper terhalang (28 Okt): pemain lapangan (siapa pun) di jalur tembakan,
 // cukup jauh dari kiper, membuat kiper terlambat melihat bola.

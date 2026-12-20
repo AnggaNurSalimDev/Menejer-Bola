@@ -172,7 +172,13 @@ export function aerialCandidates(ball, to, dt, players, canTouch) {
     u = Math.min(1, Math.max(0, u));
     const point = { x: ball.x + sx * u, y: ball.y + sy * u };
     const d = Math.hypot(player.x - point.x, player.y - point.y);
-    if (d > horizontalReach(player, point)) continue;
+    // Fast direct shot: a wall player can deflect only a ball passing within body/head
+    // width. The 1.4 m contest radius is for receiving/contesting a lofted cross, not
+    // a stationary defender stretching sideways instantaneously. Keeper reach unchanged.
+    const reach = ball.shotKind === 'freeKick' && player.role !== 'GK'
+      ? Math.min(horizontalReach(player, point), 0.58)
+      : horizontalReach(player, point);
+    if (d > reach) continue;
     const z = heightAt(ball, dt, u);
     if (!canReachInAir(player, point, z)) continue;
     result.push({ player, u, d, point, z });

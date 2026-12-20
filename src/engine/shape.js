@@ -85,7 +85,8 @@ export function computeAnchor(player, ball, attacksRight, phase = 'neutral', men
     );
   } else {
     const spacingFromDeepestLine = Math.max(0, player.slot.depth - DEEPEST_LINE_DEPTH) * PITCH.length;
-    const retreatLimit = MIN_OUTFIELD_DEPTH + spacingFromDeepestLine * LINE_SPACING_KEPT;
+    const depthCompact = phase === 'defend' ? (mentality?.depthCompact ?? 1) : 1;
+    const retreatLimit = MIN_OUTFIELD_DEPTH + spacingFromDeepestLine * LINE_SPACING_KEPT * depthCompact;
 
     // Blok mundur hanya saat tidak menguasai bola; saat menyerang tim tetap naik.
     const raw = mentality?.blockShift ?? 0;
@@ -99,7 +100,7 @@ export function computeAnchor(player, ball, attacksRight, phase = 'neutral', men
         : phase === 'attack'
           ? attackWidth
           : shape.width;
-    x = baseX + (b.x - PITCH.length / 2) * BLOCK_SHIFT + shape.push + shift;
+    x = baseX - depthFromBackLine * LINE_STRETCH * (1 - depthCompact) + (b.x - PITCH.length / 2) * BLOCK_SHIFT + shape.push + shift;
     y = midY + (baseY - midY) * width;
     // Fokus serangan (taktik 5 jalur): gelandang & penyerang bergeser ke satu sisi saat menguasai bola.
     // Garis belakang tetap (uji 1 Nov: menggeser bek ikut membuat tim kebobolan jauh lebih banyak
